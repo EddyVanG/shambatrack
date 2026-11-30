@@ -1,0 +1,105 @@
+{
+  "version": 1,
+  "rules": [
+    {
+      "id": "r_rain_planting_hold",
+      "cropId": null,
+      "stageWeeksMin": 0,
+      "stageWeeksMax": 2,
+      "condition": "rainfall_next_3_days > 40",
+      "advice": "Heavy rain expected in the next 3 days. Delay planting or top dressing to avoid nutrient wash-off.",
+      "priority": 1,
+      "category": "planting"
+    },
+    {
+      "id": "r_drought_irrigate",
+      "cropId": null,
+      "stageWeeksMin": 1,
+      "stageWeeksMax": 20,
+      "condition": "rainfall_next_3_days < 5 AND temp_max > 30",
+      "advice": "Hot and dry conditions ahead. Irrigate in the early morning or evening to reduce evaporation.",
+      "priority": 1,
+      "category": "irrigation"
+    },
+    {
+      "id": "r_spray_wind",
+      "cropId": null,
+      "stageWeeksMin": 1,
+      "stageWeeksMax": 20,
+      "condition": "wind_speed > 20",
+      "advice": "Windy conditions. Avoid spraying pesticides — spray drift wastes input and may damage nearby crops.",
+      "priority": 2,
+      "category": "pest_control"
+    },
+    {
+      "id": "r_spray_rain",
+      "cropId": null,
+      "stageWeeksMin": 1,
+      "stageWeeksMax": 20,
+      "condition": "rainfall_next_1_day > 5",
+      "advice": "Rain expected within 24 hours. Do not spray — the chemical will wash off before it works.",
+      "priority": 1,
+      "category": "pest_control"
+    },
+    {
+      "id": "r_potato_blight_risk",
+      "cropId": "crop_potatoes",
+      "stageWeeksMin": 5,
+      "stageWeeksMax": 14,
+      "condition": "humidity > 80 AND temp_min BETWEEN 10 AND 20",
+      "advice": "High humidity and cool nights — ideal for late blight. Scout leaves daily and apply preventative fungicide.",
+      "priority": 1,
+      "category": "disease"
+    },
+    {
+      "id": "r_tomato_fruit_water",
+      "cropId": "crop_tomatoes",
+      "stageWeeksMin": 10,
+      "stageWeeksMax": 14,
+      "condition": "rainfall_next_3_days < 10",
+      "advice": "Fruiting stage — maintain steady moisture to prevent blossom end rot. Water deeply every 2-3 days.",
+      "priority": 2,
+      "category": "irrigation"
+    },
+    {
+      "id": "r_onion_stop_water",
+      "cropId": "crop_onions",
+      "stageWeeksMin": 14,
+      "stageWeeksMax": 16,
+      "condition": "always",
+      "advice": "Bulbs are maturing. Stop irrigation now to allow proper curing and improve storage life.",
+      "priority": 1,
+      "category": "harvest"
+    },
+    {
+      "id": "r_carrot_thinning",
+      "cropId": "crop_carrots",
+      "stageWeeksMin": 3,
+      "stageWeeksMax": 4,
+      "condition": "always",
+      "advice": "Time to thin carrot seedlings to 5cm spacing. Crowded roots become forked and small.",
+      "priority": 2,
+      "category": "planting"
+    },
+    {
+      "id": "r_price_hold_tomato",
+      "cropId": "crop_tomatoes",
+      "stageWeeksMin": 10,
+      "stageWeeksMax": 14,
+      "condition": "forecast_trend == UP",
+      "advice": "Tomato prices are forecast to rise next month. If storage is possible, hold part of your harvest.",
+      "priority": 3,
+      "category": "market"
+    },
+    {
+      "id": "r_high_uv_watering",
+      "cropId": null,
+      "stageWeeksMin": 1,
+      "stageWeeksMax": 20,
+      "condition": "uv_index > 8",
+      "advice": "Very high UV today. Water crops in early morning or evening to prevent leaf scorch and water loss.",
+      "priority": 3,
+      "category": "irrigation"
+    }
+  ]
+}

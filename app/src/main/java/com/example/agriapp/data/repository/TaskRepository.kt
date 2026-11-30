@@ -1,0 +1,88 @@
+package com.example.agriapp.data.repository
+
+import androidx.room.withTransaction
+import com.example.agriapp.core.util.UserSession
+import com.example.agriapp.core.util.UuidProvider
+import com.example.agriapp.data.local.AgriDatabase
+import com.example.agriapp.data.local.dao.ScheduledTaskDao
+import com.example.agriapp.data.local.entity.ScheduledTaskEntity
+import com.example.agriapp.data.local.entity.SyncStatus
+import com.example.agriapp.data.sync.OutboxWriter
+import kotlinx.coroutines.flow.Flow
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
+class TaskRepository @Inject constructor(
+    private val taskDao: ScheduledTaskDao,
+    private val outboxWriter: OutboxWriter,
+    private val userSession: UserSession,
+    private val database: AgriDatabase
+) {
+
+    fun getTasksForCrop(userCropId: String): Flow<List<ScheduledTaskEntity>> =
+        taskDao.getTasksForCrop(userCropId)
+
+    fun getUpcomingTasks(): Flow<List<ScheduledTaskEntity>> =
+        taskDao.getUpcomingTasks(userSession.currentUserId())
+
+    fun getTasksDueToday(startOfDay: Long, endOfDay: Long): Flow<List<ScheduledTaskEntity>> =
+        taskDao.getTasksDueToday(userSession.currentUserId(), startOfDay, endOfDay)
+
+    suspend fun getTasksDueBy(endOfDay: Long): List<ScheduledTaskEntity> =
+        taskDao.getTasksDueBy(userSession.currentUserId(), endOfDay)
+
+    suspend fun scheduleTask(
+        userCropId: String,
+        taskName: String,
+        description: String?,
+        dueDate: Long
+    ): ScheduledTaskEntity {
+        val now = System.currentTimeMillis()
+        val entity = ScheduledTaskEntity(
+            id = UuidProvider.newId(),
+            userCropId = userCropId,
+            taskName = taskName,
+            description = description,
+            dueDate = dueDate,
+            isCompleted = false,
+            createdAt = now,
+            updatedAt = now,
+            syncStatus = SyncStatus.PENDING.name,
+            isDeleted = false,
+            deviceId = outboxWriter.currentDeviceId()
+        )
+
+        database.withTransaction {
+            taskDao.insert(entity)
+            outboxWriter.enqueue("ScheduledTask", entity.id, OutboxWriter.Operation.INSERT, entity)
+        }
+        return entity
+    }
+
+
+    suspend fun completeTask(id: String) {
+        val now = System.currentTimeMillis()
+        database.withTransaction {
+            taskDao.markCompleted(id, now)
+        }
+    }
+
+    suspend fun updateTask(entity: ScheduledTaskEntity) {
+        val updated = entity.copy(
+            updatedAt = System.currentTimeMillis(),
+            syncStatus = SyncStatus.PENDING.name
+        )
+        database.withTransaction {
+            taskDao.update(updated)
+            outboxWriter.enqueue("ScheduledTask", updated.id, OutboxWriter.Operation.UPDATE, updated)
+        }
+    }
+
+    suspend fun deleteTask(id: String) {
+        val now = System.currentTimeMillis()
+        database.withTransaction {
+            taskDao.softDelete(id, now)
+        }
+    }
+}

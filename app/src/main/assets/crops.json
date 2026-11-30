@@ -1,0 +1,64 @@
+{
+  "crops": [
+    {
+      "id": "crop_potatoes",
+      "name": "Potatoes",
+      "type": "tuber",
+      "growingDays": 100,
+      "idealTempMin": 15.0,
+      "idealTempMax": 20.0,
+      "idealRainfallMin": 500.0,
+      "idealRainfallMax": 700.0,
+      "soilPhMin": 5.0,
+      "soilPhMax": 6.5,
+      "spacing": "30cm x 60cm",
+      "seedRate": "1000-1500 kg/ha",
+      "imageResName": "ic_crop_potatoes"
+    },
+    {
+      "id": "crop_tomatoes",
+      "name": "Tomatoes",
+      "type": "fruit",
+      "growingDays": 85,
+      "idealTempMin": 20.0,
+      "idealTempMax": 27.0,
+      "idealRainfallMin": 400.0,
+      "idealRainfallMax": 600.0,
+      "soilPhMin": 6.0,
+      "soilPhMax": 6.8,
+      "spacing": "60cm x 60cm",
+      "seedRate": "300-400 g/ha (transplant)",
+      "imageResName": "ic_crop_tomatoes"
+    },
+    {
+      "id": "crop_carrots",
+      "name": "Carrots",
+      "type": "root",
+      "growingDays": 80,
+      "idealTempMin": 15.0,
+      "idealTempMax": 20.0,
+      "idealRainfallMin": 400.0,
+      "idealRainfallMax": 500.0,
+      "soilPhMin": 6.0,
+      "soilPhMax": 6.8,
+      "spacing": "5cm x 30cm",
+      "seedRate": "4-6 kg/ha",
+      "imageResName": "ic_crop_carrots"
+    },
+    {
+      "id": "crop_onions",
+      "name": "Onions",
+      "type": "bulb",
+      "growingDays": 110,
+      "idealTempMin": 13.0,
+      "idealTempMax": 24.0,
+      "idealRainfallMin": 350.0,
+      "idealRainfallMax": 500.0,
+      "soilPhMin": 6.0,
+      "soilPhMax": 6.8,
+      "spacing": "10cm x 15cm",
+      "seedRate": "4-5 kg/ha (nursery)",
+      "imageResName": "ic_crop_onions"
+    }
+  ]
+}
