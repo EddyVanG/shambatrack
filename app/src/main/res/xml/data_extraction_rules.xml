@@ -2,8 +2,10 @@
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="sharedpref" path="agriapp_secure.xml" />
+        <exclude domain="database" path="agriapp.db" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="agriapp_secure.xml" />
+        <exclude domain="database" path="agriapp.db" />
     </device-transfer>
 </data-extraction-rules>

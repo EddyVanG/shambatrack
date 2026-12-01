@@ -24,7 +24,6 @@ object DatabaseModule {
             AgriDatabase::class.java,
             AppConstants.DATABASE_NAME
         )
-            .fallbackToDestructiveMigration()  // dev only — remove in production
             .build()
 
     @Provides fun provideCropDao(db: AgriDatabase): CropDao = db.cropDao()

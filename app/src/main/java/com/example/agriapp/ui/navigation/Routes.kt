@@ -12,6 +12,7 @@ sealed class Routes(val route: String) {
     data object Reports : Routes("reports")
     data object Settings : Routes("settings")
     data object Weather : Routes("weather")
+    data object Accessibility : Routes("accessibility")
 
     // --- NEW ADMIN ROUTE ---
     data object Admin : Routes("admin")

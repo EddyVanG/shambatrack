@@ -23,14 +23,17 @@ class TaskRepository @Inject constructor(
     fun getTasksForCrop(userCropId: String): Flow<List<ScheduledTaskEntity>> =
         taskDao.getTasksForCrop(userCropId)
 
+    // UPDATED: Removed userSession filter so all tasks show up
     fun getUpcomingTasks(): Flow<List<ScheduledTaskEntity>> =
-        taskDao.getUpcomingTasks(userSession.currentUserId())
+        taskDao.getUpcomingTasks()
 
+    // UPDATED: Removed userSession filter
     fun getTasksDueToday(startOfDay: Long, endOfDay: Long): Flow<List<ScheduledTaskEntity>> =
-        taskDao.getTasksDueToday(userSession.currentUserId(), startOfDay, endOfDay)
+        taskDao.getTasksDueToday(startOfDay, endOfDay)
 
+    // UPDATED: Removed userSession filter
     suspend fun getTasksDueBy(endOfDay: Long): List<ScheduledTaskEntity> =
-        taskDao.getTasksDueBy(userSession.currentUserId(), endOfDay)
+        taskDao.getTasksDueBy(endOfDay)
 
     suspend fun scheduleTask(
         userCropId: String,
@@ -59,7 +62,6 @@ class TaskRepository @Inject constructor(
         }
         return entity
     }
-
 
     suspend fun completeTask(id: String) {
         val now = System.currentTimeMillis()

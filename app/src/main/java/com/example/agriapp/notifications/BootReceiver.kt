@@ -20,13 +20,15 @@ class BootReceiver : BroadcastReceiver() {
             intent.action == Intent.ACTION_LOCKED_BOOT_COMPLETED
         ) {
             Timber.i("Boot completed — rescheduling task notifications")
+            val pendingResult = goAsync()
             CoroutineScope(Dispatchers.IO).launch {
                 try {
-                    // Schedule the daily check again
                     scheduler.scheduleDailyCheck()
                     Timber.i("Daily task check rescheduled after boot")
                 } catch (t: Throwable) {
                     Timber.e(t, "Boot reschedule failed")
+                } finally {
+                    pendingResult.finish()
                 }
             }
         }

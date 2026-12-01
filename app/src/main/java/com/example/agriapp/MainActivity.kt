@@ -59,15 +59,94 @@ class MainActivity : ComponentActivity() {
                     gesturesEnabled = currentRoute !in hiddenRoutes,
                     drawerContent = {
                         AppDrawer(
-                            onNavigateToHome = { navController.navigate(Routes.Home.route) { popUpTo(Routes.Home.route) { inclusive = true } } },
-                            onNavigateToSettings = { navController.navigate(Routes.Settings.route) },
-                            onNavigateToAdmin = { navController.navigate(Routes.Admin.route) },
+                            onNavigateToHome = {
+                                if (currentRoute != Routes.Home.route) {
+                                    navController.navigate(Routes.Home.route) {
+                                        popUpTo(Routes.Home.route) { saveState = true }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                }
+                            },
+                            onNavigateToCrops = {
+                                if (currentRoute != Routes.Crops.route) {
+                                    navController.navigate(Routes.Crops.route) {
+                                        popUpTo(Routes.Home.route) { saveState = true }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                }
+                            },
+                            onNavigateToTasks = {
+                                if (currentRoute != Routes.Tasks.route) {
+                                    navController.navigate(Routes.Tasks.route) {
+                                        popUpTo(Routes.Home.route) { saveState = true }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                }
+                            },
+                            onNavigateToWeather = {
+                                if (currentRoute != Routes.Weather.route) {
+                                    navController.navigate(Routes.Weather.route) {
+                                        popUpTo(Routes.Home.route) { saveState = true }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                }
+                            },
+                            onNavigateToPrices = {
+                                if (currentRoute != Routes.Prices.route) {
+                                    navController.navigate(Routes.Prices.route) {
+                                        popUpTo(Routes.Home.route) { saveState = true }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                }
+                            },
+                            onNavigateToReports = {
+                                if (currentRoute != Routes.Reports.route) {
+                                    navController.navigate(Routes.Reports.route) {
+                                        popUpTo(Routes.Home.route) { saveState = true }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                }
+                            },
+                            onNavigateToSettings = {
+                                if (currentRoute != Routes.Settings.route) {
+                                    navController.navigate(Routes.Settings.route) {
+                                        popUpTo(Routes.Home.route) { saveState = true }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                }
+                            },
+                            onNavigateToAccessibility = {
+                                if (currentRoute != Routes.Accessibility.route) {
+                                    navController.navigate(Routes.Accessibility.route) {
+                                        popUpTo(Routes.Home.route) { saveState = true }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                }
+                            },
+                            onNavigateToAdmin = {
+                                if (currentRoute != Routes.Admin.route) {
+                                    navController.navigate(Routes.Admin.route) {
+                                        popUpTo(Routes.Home.route) { saveState = true }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                }
+                            },
                             onSignOut = {
                                 navController.navigate(Routes.Login.route) {
                                     popUpTo(0) { inclusive = true }
                                 }
                             },
-                            closeDrawer = { scope.launch { drawerState.close() } }
+                            closeDrawer = { scope.launch { drawerState.close() } },
+                            currentRoute = currentRoute
                         )
                     }
                 ) {

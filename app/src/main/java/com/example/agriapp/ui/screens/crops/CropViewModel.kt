@@ -2,16 +2,17 @@ package com.example.agriapp.ui.screens.crops
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.agriapp.core.util.UserSession
 import com.example.agriapp.data.local.entity.CropEntity
 import com.example.agriapp.data.local.entity.UserCropEntity
 import com.example.agriapp.data.repository.CropRepository
 import com.example.agriapp.data.repository.UserCropRepository
-import com.example.agriapp.data.sync.SyncScheduler // <-- ADDED IMPORT
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -31,16 +32,16 @@ data class CropFormState(
 class CropViewModel @Inject constructor(
     private val cropRepo: CropRepository,
     private val userCropRepo: UserCropRepository,
-    private val syncScheduler: SyncScheduler // <-- INJECTED
+    private val userSession: UserSession // <-- Injected to trigger updates if user changes
 ) : ViewModel() {
 
-    val allUserCrops: StateFlow<List<UserCropEntity>> =
-        userCropRepo.getUserCrops()
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    // Use flatMapLatest to re-query if the User ID changes (e.g., guest logs in)
+    val allUserCrops: StateFlow<List<UserCropEntity>> = userSession.userId
+        .flatMapLatest { _ -> userCropRepo.getUserCrops() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    val masterCrops: StateFlow<List<CropEntity>> =
-        cropRepo.getAllCrops()
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val masterCrops: StateFlow<List<CropEntity>> = cropRepo.getAllCrops()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val _formState = MutableStateFlow(CropFormState())
     val formState: StateFlow<CropFormState> = _formState.asStateFlow()
@@ -50,8 +51,6 @@ class CropViewModel @Inject constructor(
 
     private val _detailCropMaster = MutableStateFlow<CropEntity?>(null)
     val detailCropMaster: StateFlow<CropEntity?> = _detailCropMaster.asStateFlow()
-
-    // ---------- FORM ----------
 
     fun loadForEdit(userCropId: String?) {
         if (userCropId.isNullOrBlank()) {
@@ -134,10 +133,6 @@ class CropViewModel @Inject constructor(
                     )
                 }
                 _formState.value = _formState.value.copy(isSaving = false)
-
-                // TRIGGER SYNC (Push to Supabase)
-                syncScheduler.scheduleSync()
-
                 onSuccess()
             } catch (t: Throwable) {
                 _formState.value = _formState.value.copy(
@@ -152,8 +147,6 @@ class CropViewModel @Inject constructor(
         _formState.value = _formState.value.copy(error = null)
     }
 
-    // ---------- DETAIL ----------
-
     fun loadDetail(userCropId: String) {
         viewModelScope.launch {
             val userCrop = userCropRepo.getUserCrop(userCropId)
@@ -167,9 +160,6 @@ class CropViewModel @Inject constructor(
     fun deleteUserCrop(id: String) {
         viewModelScope.launch {
             userCropRepo.deleteUserCrop(id)
-
-            // TRIGGER SYNC (Push delete to Supabase)
-            syncScheduler.scheduleSync()
         }
     }
 }

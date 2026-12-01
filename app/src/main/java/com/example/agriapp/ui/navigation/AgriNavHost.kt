@@ -145,16 +145,23 @@ fun AgriNavHost(
             ReportDetailScreen(userCropId = id, onBack = { navController.popBackStack() })
         }
 
-        // --- SETTINGS ROUTE ---
+        // --- SETTINGS & ACCESSIBILITY ---
         composable(Routes.Settings.route) {
             SettingsScreen(
                 onBack = { navController.popBackStack() },
                 onAdminClick = { navController.navigate(Routes.Admin.route) },
+                onAccessibilityClick = { navController.navigate(Routes.Accessibility.route) },
                 onSignOutSuccess = {
                     navController.navigate(Routes.Login.route) {
                         popUpTo(0) { inclusive = true } // Clears the entire backstack on sign out
                     }
                 }
+            )
+        }
+
+        composable(Routes.Accessibility.route) {
+            com.example.agriapp.ui.screens.accessibility.AccessibilityScreen(
+                onBack = { navController.popBackStack() }
             )
         }
     }
