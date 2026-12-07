@@ -2,6 +2,8 @@ package com.example.agriapp.di
 
 import android.content.Context
 import androidx.room.Room
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.example.agriapp.core.constants.AppConstants
 import com.example.agriapp.data.local.AgriDatabase
 import com.example.agriapp.data.local.dao.*
@@ -16,6 +18,26 @@ import javax.inject.Singleton
 @InstallIn(SingletonComponent::class)
 object DatabaseModule {
 
+    private val MIGRATION_1_2 = object : Migration(1, 2) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            var hasPriceType = false
+            db.query("PRAGMA table_info(market_prices)").use { cursor ->
+                val nameIndex = cursor.getColumnIndex("name")
+                while (cursor.moveToNext()) {
+                    if (nameIndex >= 0 && cursor.getString(nameIndex) == "priceType") {
+                        hasPriceType = true
+                        break
+                    }
+                }
+            }
+            if (!hasPriceType) {
+                db.execSQL(
+                    "ALTER TABLE market_prices ADD COLUMN priceType TEXT NOT NULL DEFAULT 'HISTORICAL'"
+                )
+            }
+        }
+    }
+
     @Provides
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): AgriDatabase =
@@ -24,6 +46,8 @@ object DatabaseModule {
             AgriDatabase::class.java,
             AppConstants.DATABASE_NAME
         )
+            .addMigrations(MIGRATION_1_2)
+            .fallbackToDestructiveMigrationOnDowngrade()
             .build()
 
     @Provides fun provideCropDao(db: AgriDatabase): CropDao = db.cropDao()

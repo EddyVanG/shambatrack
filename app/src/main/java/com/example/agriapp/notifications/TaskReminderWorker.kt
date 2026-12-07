@@ -25,11 +25,33 @@ class TaskReminderWorker @AssistedInject constructor(
         return try {
             if (taskId != null) {
                 notifySingleTask(taskId)
+            } else {
+                notifyTasksDueToday()
             }
             Result.success()
         } catch (t: Throwable) {
             Timber.e(t, "TaskReminderWorker failed")
             Result.retry()
+        }
+    }
+
+    private suspend fun notifyTasksDueToday() {
+        val endOfToday = java.util.Calendar.getInstance().apply {
+            set(java.util.Calendar.HOUR_OF_DAY, 23)
+            set(java.util.Calendar.MINUTE, 59)
+            set(java.util.Calendar.SECOND, 59)
+            set(java.util.Calendar.MILLISECOND, 999)
+        }.timeInMillis
+
+        val dueTasks = taskDao.getTasksDueBy(endOfToday)
+        for (task in dueTasks) {
+            val userCrop = userCropDao.getUserCrop(task.userCropId)
+            val cropName = userCrop?.displayName ?: "your crop"
+            notificationHelper.showTaskReminder(
+                notificationId = task.id.hashCode(),
+                title = "Task due: ${task.taskName}",
+                message = "For $cropName. Tap to view details."
+            )
         }
     }
 

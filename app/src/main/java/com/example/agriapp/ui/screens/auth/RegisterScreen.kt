@@ -2,7 +2,11 @@ package com.example.agriapp.ui.screens.auth
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.content.Context
+import android.content.pm.PackageManager
+import android.location.Address
 import android.location.Geocoder
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -20,15 +24,20 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.agriapp.core.util.KenyaLocationData
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import java.util.Locale
+import kotlin.coroutines.resume
 
 @OptIn(ExperimentalMaterial3Api::class)
-@SuppressLint("MissingPermission")
 @Composable
 fun RegisterScreen(
     onRegisterSuccess: () -> Unit,
@@ -37,6 +46,7 @@ fun RegisterScreen(
 ) {
     val state by viewModel.registerState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val fusedLocationClient = remember { LocationServices.getFusedLocationProviderClient(context) }
 
     var isLocating by remember { mutableStateOf(false) }
@@ -53,39 +63,65 @@ fun RegisterScreen(
     val selectedConstituency = availableConstituencies.find { it.name == state.constituency }
     val availableWards = selectedConstituency?.wards ?: emptyList()
 
+    @SuppressLint("MissingPermission")
     fun fetchLocation() {
+        val fineGranted = ContextCompat.checkSelfPermission(
+            context, Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+        val coarseGranted = ContextCompat.checkSelfPermission(
+            context, Manifest.permission.ACCESS_COARSE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+
+        if (!fineGranted && !coarseGranted) {
+            gpsError = "Permission missing. Please select manually."
+            return
+        }
+
         isLocating = true
         gpsError = null
+        val priority = if (fineGranted) {
+            Priority.PRIORITY_HIGH_ACCURACY
+        } else {
+            Priority.PRIORITY_BALANCED_POWER_ACCURACY
+        }
+
         try {
-            fusedLocationClient.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null)
+            fusedLocationClient.getCurrentLocation(priority, null)
                 .addOnSuccessListener { location ->
-                    if (location != null) {
-                        val geocoder = Geocoder(context, Locale.getDefault())
-                        val addresses = geocoder.getFromLocation(location.latitude, location.longitude, 1)
+                    if (location == null) {
+                        gpsError = "GPS is off. Turn it on or select manually."
+                        isLocating = false
+                        return@addOnSuccessListener
+                    }
 
-                        if (!addresses.isNullOrEmpty()) {
-                            val address = addresses[0]
+                    scope.launch {
+                        val address = reverseGeocodeAddress(context, location.latitude, location.longitude)
+                        if (address != null) {
+                            val detectedCounty = address.adminArea
+                                ?.replace(" County", "", ignoreCase = true)
+                                ?.trim()
+                                .orEmpty()
+                            val detectedConstituency = address.subAdminArea?.trim().orEmpty()
+                            val detectedWard = (address.subLocality ?: address.thoroughfare)?.trim().orEmpty()
 
-                            // Try to grab the lowest level possible
-                            val detectedWard = address.subLocality ?: address.thoroughfare ?: "Unknown"
-                            val detectedConstituency = address.subAdminArea ?: "Unknown"
-                            val detectedCounty = address.adminArea ?: "Unknown"
-
-                            viewModel.onRegisterLocationChanged(
-                                county = detectedCounty,
-                                constituency = detectedConstituency,
-                                ward = detectedWard,
-                                lat = location.latitude,
-                                lon = location.longitude
-                            )
+                            if (detectedCounty.isNotBlank()) {
+                                viewModel.onRegisterLocationChanged(
+                                    county = detectedCounty,
+                                    constituency = detectedConstituency,
+                                    ward = detectedWard,
+                                    lat = location.latitude,
+                                    lon = location.longitude
+                                )
+                            } else {
+                                gpsError = "Could not detect county. Please select manually."
+                            }
                         } else {
                             gpsError = "Could not resolve address. Please select manually."
                         }
-                    } else {
-                        gpsError = "GPS is off. Turn it on or select manually."
+                        isLocating = false
                     }
-                    isLocating = false
-                }.addOnFailureListener {
+                }
+                .addOnFailureListener {
                     gpsError = "Failed to get location. Select manually."
                     isLocating = false
                 }
@@ -148,7 +184,16 @@ fun RegisterScreen(
                     } else {
                         gpsError?.let {
                             Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                            TextButton(onClick = { permissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)) }) {
+                            TextButton(
+                                onClick = {
+                                    permissionLauncher.launch(
+                                        arrayOf(
+                                            Manifest.permission.ACCESS_FINE_LOCATION,
+                                            Manifest.permission.ACCESS_COARSE_LOCATION
+                                        )
+                                    )
+                                }
+                            ) {
                                 Icon(Icons.Default.LocationOn, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
                                 Text("Retry GPS")
@@ -235,3 +280,29 @@ fun RegisterScreen(
         }
     }
 }
+
+private suspend fun reverseGeocodeAddress(
+    context: Context,
+    latitude: Double,
+    longitude: Double
+): Address? = runCatching {
+    val geocoder = Geocoder(context, Locale.getDefault())
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        suspendCancellableCoroutine { cont ->
+            geocoder.getFromLocation(latitude, longitude, 1, object : Geocoder.GeocodeListener {
+                override fun onGeocode(addresses: MutableList<Address>) {
+                    if (cont.isActive) cont.resume(addresses.firstOrNull())
+                }
+
+                override fun onError(errorMessage: String?) {
+                    if (cont.isActive) cont.resume(null)
+                }
+            })
+        }
+    } else {
+        withContext(Dispatchers.IO) {
+            @Suppress("DEPRECATION")
+            geocoder.getFromLocation(latitude, longitude, 1)?.firstOrNull()
+        }
+    }
+}.getOrNull()

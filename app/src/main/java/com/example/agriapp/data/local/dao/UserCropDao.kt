@@ -31,6 +31,12 @@ interface UserCropDao {
     @Query("SELECT * FROM user_crops WHERE id = :id AND isDeleted = 0 LIMIT 1")
     suspend fun getUserCrop(id: String): UserCropEntity?
 
+    @Query("SELECT * FROM user_crops WHERE id = :id LIMIT 1")
+    suspend fun getUserCropIncludingDeleted(id: String): UserCropEntity?
+
+    @Query("SELECT * FROM user_crops WHERE userId = :userId")
+    suspend fun getAllForUserOnce(userId: String): List<UserCropEntity>
+
     @Query("""
         SELECT uc.id AS userCropId,
                uc.cropId AS cropId,

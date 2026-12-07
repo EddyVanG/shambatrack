@@ -9,6 +9,7 @@ import com.example.agriapp.data.local.dao.UserCropDao
 import com.example.agriapp.data.local.entity.SyncStatus
 import com.example.agriapp.data.local.entity.UserCropEntity
 import com.example.agriapp.data.sync.OutboxWriter
+import com.example.agriapp.data.sync.SyncScheduler
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -19,7 +20,8 @@ class UserCropRepository @Inject constructor(
     private val cropDao: CropDao,
     private val outboxWriter: OutboxWriter,
     private val userSession: UserSession,
-    private val database: AgriDatabase
+    private val database: AgriDatabase,
+    private val syncScheduler: SyncScheduler
 ) {
 
     fun getUserCrops(): Flow<List<UserCropEntity>> =
@@ -72,6 +74,7 @@ class UserCropRepository @Inject constructor(
             userCropDao.insert(entity)
             outboxWriter.enqueue("UserCrop", entity.id, OutboxWriter.Operation.INSERT, entity)
         }
+        syncScheduler.scheduleSync()
 
         return entity
     }
@@ -85,6 +88,7 @@ class UserCropRepository @Inject constructor(
             userCropDao.update(updated)
             outboxWriter.enqueue("UserCrop", updated.id, OutboxWriter.Operation.UPDATE, updated)
         }
+        syncScheduler.scheduleSync()
     }
 
     suspend fun deleteUserCrop(id: String) {
@@ -99,6 +103,7 @@ class UserCropRepository @Inject constructor(
             )
             outboxWriter.enqueue("UserCrop", id, OutboxWriter.Operation.DELETE, tombstone)
         }
+        syncScheduler.scheduleSync()
     }
 
     companion object {

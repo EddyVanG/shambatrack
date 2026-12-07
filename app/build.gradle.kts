@@ -97,7 +97,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.activity.compose)
-
+    implementation("androidx.core:core-splashscreen:1.0.1")
     // --- Compose ---
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
@@ -141,6 +141,7 @@ dependencies {
     implementation(platform(libs.supabase.bom))
     implementation(libs.supabase.postgrest)
     implementation(libs.supabase.auth)
+    implementation(libs.supabase.functions)
 
     // --- Coil ---
     implementation(libs.coil.compose)
@@ -157,11 +158,6 @@ dependencies {
     // --- Charts ---
     implementation(libs.vico.compose)
     implementation(libs.vico.compose.m3)
-    // --- Supabase ---
-    implementation(platform(libs.supabase.bom))
-    implementation(libs.supabase.postgrest)
-    implementation(libs.supabase.auth)
-    implementation("io.github.jan-tennert.supabase:functions-kt:2.6.0") // <-- ADD THIS
 
 
     // --- Desugaring ---

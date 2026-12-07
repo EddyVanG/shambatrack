@@ -3,7 +3,9 @@ package com.example.agriapp
 import android.app.Application
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
+import com.example.agriapp.core.util.UserSession
 import com.example.agriapp.data.local.seed.DatabaseSeeder
+import com.example.agriapp.data.sync.SyncScheduler
 import com.example.agriapp.notifications.NotificationHelper
 import com.example.agriapp.notifications.TaskNotificationScheduler
 import dagger.hilt.android.HiltAndroidApp
@@ -21,6 +23,8 @@ class AgriApp : Application(), Configuration.Provider {
     @Inject lateinit var databaseSeeder: DatabaseSeeder
     @Inject lateinit var notificationHelper: NotificationHelper
     @Inject lateinit var taskScheduler: TaskNotificationScheduler
+    @Inject lateinit var userSession: UserSession
+    @Inject lateinit var syncScheduler: SyncScheduler
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -38,12 +42,14 @@ class AgriApp : Application(), Configuration.Provider {
         // Daily task check
         taskScheduler.scheduleDailyCheck()
 
-        // Seed DB on first launch
+        // Seed DB on first launch, restore session, and trigger sync
         appScope.launch {
             try {
                 databaseSeeder.seedIfNeeded()
+                userSession.loadSession()
+                syncScheduler.scheduleSync()
             } catch (t: Throwable) {
-                Timber.e(t, "Seeding failed")
+                Timber.e(t, "Startup initialization failed")
             }
         }
     }

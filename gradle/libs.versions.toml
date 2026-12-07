@@ -101,6 +101,7 @@ ktor-client-logging = { module = "io.ktor:ktor-client-logging", version.ref = "k
 supabase-bom = { module = "io.github.jan-tennert.supabase:bom", version.ref = "supabase" }
 supabase-postgrest = { module = "io.github.jan-tennert.supabase:postgrest-kt" }
 supabase-auth = { module = "io.github.jan-tennert.supabase:auth-kt" }
+supabase-functions = { module = "io.github.jan-tennert.supabase:functions-kt" }
 
 coil-compose = { module = "io.coil-kt:coil-compose", version.ref = "coil" }
 

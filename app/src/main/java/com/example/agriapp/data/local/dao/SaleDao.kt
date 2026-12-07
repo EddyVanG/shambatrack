@@ -21,6 +21,9 @@ interface SaleDao {
     @Query("SELECT * FROM sales WHERE id = :id LIMIT 1")
     suspend fun getSale(id: String): SaleEntity?
 
+    @Query("SELECT * FROM sales WHERE userCropId = :userCropId")
+    suspend fun getAllForCropOnce(userCropId: String): List<SaleEntity>
+
     @Query("""
         SELECT COALESCE(SUM(totalAmount), 0.0) FROM sales
         WHERE userCropId = :userCropId AND isDeleted = 0

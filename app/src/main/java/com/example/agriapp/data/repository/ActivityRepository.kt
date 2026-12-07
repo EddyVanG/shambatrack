@@ -8,6 +8,7 @@ import com.example.agriapp.data.local.dao.CategorySum
 import com.example.agriapp.data.local.entity.ActivityLogEntity
 import com.example.agriapp.data.local.entity.SyncStatus
 import com.example.agriapp.data.sync.OutboxWriter
+import com.example.agriapp.data.sync.SyncScheduler
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -16,7 +17,8 @@ import javax.inject.Singleton
 class ActivityRepository @Inject constructor(
     private val activityLogDao: ActivityLogDao,
     private val outboxWriter: OutboxWriter,
-    private val database: AgriDatabase
+    private val database: AgriDatabase,
+    private val syncScheduler: SyncScheduler
 ) {
 
     fun getActivities(userCropId: String): Flow<List<ActivityLogEntity>> =
@@ -60,6 +62,7 @@ class ActivityRepository @Inject constructor(
             activityLogDao.insert(entity)
             outboxWriter.enqueue("ActivityLog", entity.id, OutboxWriter.Operation.INSERT, entity)
         }
+        syncScheduler.scheduleSync()
 
         return entity
     }
@@ -73,6 +76,7 @@ class ActivityRepository @Inject constructor(
             activityLogDao.update(updated)
             outboxWriter.enqueue("ActivityLog", updated.id, OutboxWriter.Operation.UPDATE, updated)
         }
+        syncScheduler.scheduleSync()
     }
 
     suspend fun deleteActivity(id: String) {
@@ -87,5 +91,6 @@ class ActivityRepository @Inject constructor(
             )
             outboxWriter.enqueue("ActivityLog", id, OutboxWriter.Operation.DELETE, tombstone)
         }
+        syncScheduler.scheduleSync()
     }
 }

@@ -7,6 +7,7 @@ import com.example.agriapp.data.local.dao.SaleDao
 import com.example.agriapp.data.local.entity.SaleEntity
 import com.example.agriapp.data.local.entity.SyncStatus
 import com.example.agriapp.data.sync.OutboxWriter
+import com.example.agriapp.data.sync.SyncScheduler
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -15,7 +16,8 @@ import javax.inject.Singleton
 class SaleRepository @Inject constructor(
     private val saleDao: SaleDao,
     private val outboxWriter: OutboxWriter,
-    private val database: AgriDatabase
+    private val database: AgriDatabase,
+    private val syncScheduler: SyncScheduler
 ) {
 
     fun getSales(userCropId: String): Flow<List<SaleEntity>> =
@@ -59,6 +61,7 @@ class SaleRepository @Inject constructor(
             saleDao.insert(entity)
             outboxWriter.enqueue("Sale", entity.id, OutboxWriter.Operation.INSERT, entity)
         }
+        syncScheduler.scheduleSync()
 
         return entity
     }
@@ -73,6 +76,7 @@ class SaleRepository @Inject constructor(
             saleDao.update(recalculated)
             outboxWriter.enqueue("Sale", recalculated.id, OutboxWriter.Operation.UPDATE, recalculated)
         }
+        syncScheduler.scheduleSync()
     }
 
     suspend fun deleteSale(id: String) {
@@ -87,5 +91,6 @@ class SaleRepository @Inject constructor(
             )
             outboxWriter.enqueue("Sale", id, OutboxWriter.Operation.DELETE, tombstone)
         }
+        syncScheduler.scheduleSync()
     }
 }

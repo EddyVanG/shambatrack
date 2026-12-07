@@ -22,11 +22,13 @@ import com.example.agriapp.pdf.PdfSection
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -38,6 +40,7 @@ data class ReportUiMessage(
     val isError: Boolean = false
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class ReportViewModel @Inject constructor(
     @ApplicationContext private val appContext: Context,
@@ -51,11 +54,13 @@ class ReportViewModel @Inject constructor(
 ) : ViewModel() {
 
     val allCrops: StateFlow<List<UserCropEntity>> =
-        userCropRepo.getUserCrops()
+        userSession.userId
+            .flatMapLatest { _ -> userCropRepo.getUserCrops() }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val farmTotals: StateFlow<ReportRepository.FarmTotals> =
-        reportRepo.getFarmTotals()
+        userSession.userId
+            .flatMapLatest { _ -> reportRepo.getFarmTotals() }
             .stateIn(
                 viewModelScope,
                 SharingStarted.WhileSubscribed(5_000),
@@ -63,7 +68,8 @@ class ReportViewModel @Inject constructor(
             )
 
     val profitComparison: StateFlow<List<CropProfit>> =
-        reportRepo.compareAllCrops()
+        userSession.userId
+            .flatMapLatest { _ -> reportRepo.compareAllCrops() }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val _pdfState = MutableStateFlow<ReportUiMessage?>(null)
@@ -129,7 +135,7 @@ class ReportViewModel @Inject constructor(
 
                 val data = PdfReportData(
                     reportTitle = "AgriApp Crop Report",
-                    subtitle = "Farmer: ${userSession.currentUserId()}",
+                    subtitle = "Farmer: ${userSession.email.value ?: "Local Farmer"}",
                     generatedAt = System.currentTimeMillis(),
                     cropName = userCrop.displayName,
                     plantedDate = userCrop.startDate,

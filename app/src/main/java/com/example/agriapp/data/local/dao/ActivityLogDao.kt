@@ -21,6 +21,9 @@ interface ActivityLogDao {
     @Query("SELECT * FROM activity_logs WHERE id = :id LIMIT 1")
     suspend fun getActivity(id: String): ActivityLogEntity?
 
+    @Query("SELECT * FROM activity_logs WHERE userCropId = :userCropId")
+    suspend fun getAllForCropOnce(userCropId: String): List<ActivityLogEntity>
+
     @Query("""
         SELECT COALESCE(SUM(cost), 0.0) FROM activity_logs
         WHERE userCropId = :userCropId AND isDeleted = 0

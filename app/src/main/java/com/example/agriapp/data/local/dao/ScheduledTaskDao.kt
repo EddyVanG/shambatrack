@@ -44,15 +44,18 @@ interface ScheduledTaskDao {
     """)
     suspend fun getTasksDueBy(endOfDay: Long): List<ScheduledTaskEntity>
 
+    @Query("SELECT * FROM scheduled_tasks WHERE userCropId = :userCropId")
+    suspend fun getAllForCropOnce(userCropId: String): List<ScheduledTaskEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(task: ScheduledTaskEntity)
 
     @Update
     suspend fun update(task: ScheduledTaskEntity)
 
-    @Query("UPDATE scheduled_tasks SET isCompleted = 1, updatedAt = :now WHERE id = :id")
+    @Query("UPDATE scheduled_tasks SET isCompleted = 1, completedAt = :now, syncStatus = 'PENDING', updatedAt = :now WHERE id = :id")
     suspend fun markCompleted(id: String, now: Long)
 
-    @Query("UPDATE scheduled_tasks SET isDeleted = 1, updatedAt = :now WHERE id = :id")
+    @Query("UPDATE scheduled_tasks SET isDeleted = 1, syncStatus = 'PENDING', updatedAt = :now WHERE id = :id")
     suspend fun softDelete(id: String, now: Long)
 }

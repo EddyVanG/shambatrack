@@ -1,3 +1,4 @@
+
 package com.example.agriapp.data.local.entity
 
 import androidx.room.Entity
@@ -6,14 +7,23 @@ import androidx.room.PrimaryKey
 
 @Entity(
     tableName = "weather_cache",
-    indices = [Index(value = ["regionKey"], unique = true)]
+    indices = [
+        Index(value = ["regionKey"], unique = true)
+    ]
 )
 data class WeatherCacheEntity(
-    @PrimaryKey val id: String,
-    val regionKey: String,                   // "Kiambu" or "lat,lng" rounded
+    @PrimaryKey
+    val id: String,
+
+    val regionKey: String,
+
     val latitude: Double,
+
     val longitude: Double,
-    val forecastJson: String,                // raw JSON from Open-Meteo
+
+    val forecastJson: String,
+
     val fetchedAt: Long = System.currentTimeMillis(),
-    val expiresAt: Long                      // fetchedAt + TTL
+
+    val expiresAt: Long
 )

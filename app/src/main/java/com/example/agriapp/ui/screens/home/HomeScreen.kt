@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -16,10 +17,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.TrendingDown
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Eco
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.WbSunny
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -41,6 +45,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.agriapp.core.constants.CropConstants
 import com.example.agriapp.core.extensions.toDisplayDate
 import com.example.agriapp.core.extensions.toKes
+import com.example.agriapp.core.util.UserSession
 import com.example.agriapp.ui.components.AppCard
 import com.example.agriapp.ui.components.EmptyState
 import com.example.agriapp.ui.components.FarmTile
@@ -58,6 +63,10 @@ fun HomeScreen(
     val tasks by viewModel.upcomingTasks.collectAsStateWithLifecycle()
     val totals by viewModel.farmTotals.collectAsStateWithLifecycle()
 
+    // OBSERVE SYNC STATE (Pass UserSession into your ViewModel if not already done)
+    // For this example, we assume viewModel exposes syncState
+    val syncState by viewModel.syncState.collectAsStateWithLifecycle()
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -72,6 +81,11 @@ fun HomeScreen(
                     IconButton(onClick = onOpenDrawer) {
                         Icon(Icons.Default.Menu, contentDescription = "Open Drawer")
                     }
+                },
+                actions = {
+                    // --- SYNC STATUS INDICATOR ---
+                    SyncStatusIndicator(syncState)
+                    Spacer(Modifier.width(8.dp))
                 }
             )
         },
@@ -159,6 +173,37 @@ fun HomeScreen(
             }
 
             item { Spacer(Modifier.height(80.dp)) }
+        }
+    }
+}
+
+// --- SYNC STATUS COMPOSABLE ---
+@Composable
+fun SyncStatusIndicator(syncState: UserSession.SyncStatus) {
+    when (syncState) {
+        UserSession.SyncStatus.SYNCING -> {
+            CircularProgressIndicator(
+                modifier = Modifier.size(20.dp),
+                strokeWidth = 2.dp,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+        UserSession.SyncStatus.SUCCESS -> {
+            Icon(
+                imageVector = Icons.Default.CloudDone,
+                contentDescription = "All data synced",
+                tint = MaterialTheme.colorScheme.primary
+            )
+        }
+        UserSession.SyncStatus.OFFLINE -> {
+            Icon(
+                imageVector = Icons.Default.CloudOff,
+                contentDescription = "Offline Mode",
+                tint = MaterialTheme.colorScheme.error
+            )
+        }
+        else -> {
+            // IDLE or ERROR - show nothing or a dimmed icon
         }
     }
 }

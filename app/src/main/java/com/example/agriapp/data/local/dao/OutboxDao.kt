@@ -33,6 +33,9 @@ interface OutboxDao {
     @Query("DELETE FROM outbox WHERE id = :id")
     suspend fun delete(id: String)
 
+    @Query("DELETE FROM outbox WHERE entityType = :entityType AND entityLocalId = :entityLocalId")
+    suspend fun deleteForEntity(entityType: String, entityLocalId: String)
+
     @Query("""
         UPDATE outbox
         SET retryCount = retryCount + 1, lastError = :error

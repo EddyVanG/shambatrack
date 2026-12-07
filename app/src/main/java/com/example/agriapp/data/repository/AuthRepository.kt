@@ -1,6 +1,7 @@
 package com.example.agriapp.data.repository
 
 import com.example.agriapp.core.util.UserSession
+import com.example.agriapp.data.sync.SyncScheduler
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.builtin.Email
@@ -23,6 +24,7 @@ data class UserProfile(
     val id: String,
     val email: String?,
     val role: String?,
+    val region: String? = null,
     val county: String? = null,
     val constituency: String? = null,
     val ward: String? = null,
@@ -34,7 +36,8 @@ data class UserProfile(
 class AuthRepository @Inject constructor(
     private val supabase: SupabaseClient,
     private val userSession: UserSession,
-    private val startupSyncManager: StartupSyncManager
+    private val startupSyncManager: StartupSyncManager,
+    private val syncScheduler: SyncScheduler
 ) {
     fun isLoggedIn(): Boolean = supabase.auth.currentSessionOrNull() != null
 
@@ -43,18 +46,24 @@ class AuthRepository @Inject constructor(
             this.email = email.trim().lowercase()
             this.password = password
         }
+
         val user = supabase.auth.currentUserOrNull() ?: error("No user returned")
 
         val profile = supabase.from("profiles")
             .select { filter { eq("id", user.id) } }
             .decodeSingleOrNull<UserProfile>()
 
-        val isAdmin = profile?.role == "admin"
+        val isAdmin = profile?.role.equals("admin", ignoreCase = true)
 
-        // Combine Ward, Constituency, County into a single string for the session
-        val fullAddress = listOfNotNull(profile?.ward, profile?.constituency, profile?.county)
-            .joinToString(", ")
-            .ifEmpty { "Nairobi" }
+        // Older profiles may only have the region column populated. Do not
+        // replace that county value with a guessed location such as Nairobi.
+        val fullAddress = listOfNotNull(
+            profile?.ward?.takeIf { it.isNotBlank() },
+            profile?.constituency?.takeIf { it.isNotBlank() },
+            profile?.county?.takeIf { it.isNotBlank() }
+        ).joinToString(", ").ifBlank {
+            profile?.region?.takeIf { it.isNotBlank() } ?: "Unknown"
+        }
 
         userSession.setUser(
             id = user.id,
@@ -66,8 +75,35 @@ class AuthRepository @Inject constructor(
         )
 
         startupSyncManager.claimLocalData()
+        syncScheduler.scheduleSync()
         user.id
     }
+
+    /**
+     * Saves only the GPS coordinates. The existing region/county fields are
+     * deliberately left unchanged.
+     */
+    suspend fun updateAuthenticatedLocation(lat: Double, lon: Double): Result<Unit> =
+        runCatching {
+            require(lat in -90.0..90.0) { "Invalid latitude." }
+            require(lon in -180.0..180.0) { "Invalid longitude." }
+            require(lat != 0.0 || lon != 0.0) { "Location coordinates are missing." }
+
+            val user = supabase.auth.currentUserOrNull()
+                ?: error("Your session has expired. Please sign in again.")
+
+            supabase.from("profiles").update(
+                {
+                    set("latitude", lat)
+                    set("longitude", lon)
+                }
+            ) {
+                filter {
+                    eq("id", user.id)
+                }
+            }
+            Unit
+        }
 
     suspend fun signUp(
         email: String,
@@ -91,10 +127,13 @@ class AuthRepository @Inject constructor(
                 put("longitude", JsonPrimitive(lon))
             }
         }
+
         val user = supabase.auth.currentUserOrNull()
         if (user != null) {
-            val fullAddress = listOfNotNull(ward.ifBlank { null }, constituency.ifBlank { null }, county)
+            val fullAddress = listOf(ward, constituency, county)
+                .filter { it.isNotBlank() }
                 .joinToString(", ")
+                .ifBlank { county }
 
             userSession.setUser(
                 id = user.id,
@@ -105,7 +144,9 @@ class AuthRepository @Inject constructor(
                 exactLon = lon
             )
             startupSyncManager.claimLocalData()
+            syncScheduler.scheduleSync()
         }
+
         user?.id ?: ""
     }
 

@@ -10,10 +10,14 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface MarketPriceDao {
 
-    // UPDATED: Now accepts region and includes both National (NULL) and Local prices
     @Query("""
         SELECT * FROM market_prices
-        WHERE cropId = :cropId AND (region IS NULL OR region = :region) AND isDeleted = 0
+        WHERE cropId = :cropId
+          AND (
+              region IS NULL
+              OR (region != '' AND (region = :region OR :region LIKE '%' || region || '%'))
+          )
+          AND isDeleted = 0
         ORDER BY year ASC, month ASC
     """)
     fun getPricesForCrop(cropId: String, region: String): Flow<List<MarketPriceEntity>>

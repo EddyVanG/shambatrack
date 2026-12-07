@@ -9,6 +9,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import com.example.agriapp.ui.screens.admin.AdminDashboardScreen
 import com.example.agriapp.ui.screens.ai.AiAdviceScreen
+import com.example.agriapp.ui.screens.auth.LocationSetupScreen
 import com.example.agriapp.ui.screens.auth.LoginScreen
 import com.example.agriapp.ui.screens.auth.RegisterScreen
 import com.example.agriapp.ui.screens.auth.SplashScreen
@@ -30,53 +31,126 @@ import com.example.agriapp.ui.screens.weather.WeatherScreen
 fun AgriNavHost(
     navController: NavHostController,
     modifier: Modifier = Modifier,
-    onOpenDrawer: () -> Unit // <-- ADDED
+    onOpenDrawer: () -> Unit
 ) {
-    NavHost(navController = navController, startDestination = Routes.Splash.route, modifier = modifier) {
-
-        // --- AUTH ---
+    NavHost(
+        navController = navController,
+        startDestination = Routes.Splash.route,
+        modifier = modifier
+    ) {
         composable(Routes.Splash.route) {
             SplashScreen(
-                onLoggedIn = { navController.navigate(Routes.Home.route) { popUpTo(Routes.Splash.route) { inclusive = true } } },
-                onNotLoggedIn = { navController.navigate(Routes.Login.route) { popUpTo(Routes.Splash.route) { inclusive = true } } }
+                onNavigateToLocationSetup = {
+                    navController.navigate(Routes.LocationSetup.route) {
+                        popUpTo(Routes.Splash.route) { inclusive = true }
+                    }
+                },
+                onNavigateToLogin = {
+                    navController.navigate(Routes.Login.route) {
+                        popUpTo(Routes.Splash.route) { inclusive = true }
+                    }
+                },
+                onNavigateToHome = {
+                    navController.navigate(Routes.Home.route) {
+                        popUpTo(Routes.Splash.route) { inclusive = true }
+                    }
+                }
             )
         }
+
+        composable(Routes.LocationSetup.route) {
+            LocationSetupScreen(
+                onLocationSaved = { isAuthenticatedUser ->
+                    val destination = if (isAuthenticatedUser) {
+                        Routes.Home.route
+                    } else {
+                        Routes.Login.route
+                    }
+                    navController.navigate(destination) {
+                        popUpTo(Routes.LocationSetup.route) { inclusive = true }
+                    }
+                }
+            )
+        }
+
         composable(Routes.Login.route) {
             LoginScreen(
-                onLoginSuccess = { navController.navigate(Routes.Home.route) { popUpTo(Routes.Login.route) { inclusive = true } } },
-                onNavigateToRegister = { navController.navigate(Routes.Register.route) }
+                onLoginSuccess = {
+                    navController.navigate(Routes.Home.route) {
+                        popUpTo(Routes.Login.route) { inclusive = true }
+                    }
+                },
+                onLocationRequired = {
+                    navController.navigate(Routes.LocationSetup.route) {
+                        popUpTo(Routes.Login.route) { inclusive = true }
+                    }
+                },
+                onNavigateToRegister = {
+                    navController.navigate(Routes.Register.route)
+                },
+                onContinueAsGuest = {
+                    navController.navigate(Routes.Home.route) {
+                        popUpTo(Routes.Login.route) { inclusive = true }
+                    }
+                }
             )
         }
+
         composable(Routes.Register.route) {
             RegisterScreen(
-                onRegisterSuccess = { navController.navigate(Routes.Home.route) { popUpTo(Routes.Splash.route) { inclusive = true } } },
+                onRegisterSuccess = {
+                    navController.navigate(Routes.Home.route) {
+                        popUpTo(Routes.Splash.route) { inclusive = true }
+                    }
+                },
                 onBack = { navController.popBackStack() }
             )
         }
 
-        // --- MAIN ---
         composable(Routes.Home.route) {
             HomeScreen(
-                onNavigateToCropDetail = { id -> navController.navigate(Routes.CropDetail.createRoute(id)) },
+                onNavigateToCropDetail = { id ->
+                    navController.navigate(Routes.CropDetail.createRoute(id))
+                },
                 onAddCrop = { navController.navigate(Routes.AddEditCrop.createRoute()) },
                 onOpenWeather = { navController.navigate(Routes.Weather.route) },
-                onOpenDrawer = onOpenDrawer // <-- ADDED
+                onOpenDrawer = onOpenDrawer
             )
         }
-        composable(Routes.Weather.route) { WeatherScreen(onBack = { navController.popBackStack() }) }
+
+        composable(Routes.Weather.route) {
+            WeatherScreen(onBack = { navController.popBackStack() })
+        }
+
         composable(Routes.Crops.route) {
             CropListScreen(
                 onBack = { navController.popBackStack() },
                 onAddCrop = { navController.navigate(Routes.AddEditCrop.createRoute()) },
-                onCropClick = { id -> navController.navigate(Routes.CropDetail.createRoute(id)) },
-                onOpenDrawer = onOpenDrawer // <-- ADDED
+                onCropClick = { id ->
+                    navController.navigate(Routes.CropDetail.createRoute(id))
+                },
+                onOpenDrawer = onOpenDrawer
             )
         }
-        composable(Routes.AddEditCrop.route, arguments = listOf(navArgument("cropId") { type = NavType.StringType; nullable = true; defaultValue = null })) { backStack ->
+
+        composable(
+            Routes.AddEditCrop.route,
+            arguments = listOf(
+                navArgument("cropId") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                }
+            )
+        ) { backStack ->
             val cropId = backStack.arguments?.getString("cropId")?.takeIf { it.isNotBlank() }
             AddEditCropScreen(userCropId = cropId, onDone = { navController.popBackStack() })
         }
-        composable(Routes.CropDetail.route, arguments = listOf(navArgument("userCropId") { type = NavType.StringType })) { backStack ->
+
+        composable(
+            Routes.CropDetail.route,
+            arguments = listOf(navArgument("userCropId") { type = NavType.StringType })
+        ) { backStack ->
             val id = backStack.arguments?.getString("userCropId").orEmpty()
             CropDetailScreen(
                 userCropId = id,
@@ -88,39 +162,52 @@ fun AgriNavHost(
             )
         }
 
-        // --- AI ADVICE ROUTE ---
-        composable(Routes.AiAdvice.route, arguments = listOf(navArgument("userCropId") { type = NavType.StringType })) { backStack ->
+        composable(
+            Routes.AiAdvice.route,
+            arguments = listOf(navArgument("userCropId") { type = NavType.StringType })
+        ) { backStack ->
             val id = backStack.arguments?.getString("userCropId").orEmpty()
-            AiAdviceScreen(
-                userCropId = id,
-                onBack = { navController.popBackStack() }
-            )
+            AiAdviceScreen(userCropId = id, onBack = { navController.popBackStack() })
         }
 
-        composable(Routes.LogCost.route, arguments = listOf(navArgument("userCropId") { type = NavType.StringType })) { backStack ->
+        composable(
+            Routes.LogCost.route,
+            arguments = listOf(navArgument("userCropId") { type = NavType.StringType })
+        ) { backStack ->
             val id = backStack.arguments?.getString("userCropId").orEmpty()
             LogCostScreen(userCropId = id, onDone = { navController.popBackStack() })
         }
-        composable(Routes.LogSale.route, arguments = listOf(navArgument("userCropId") { type = NavType.StringType })) { backStack ->
+
+        composable(
+            Routes.LogSale.route,
+            arguments = listOf(navArgument("userCropId") { type = NavType.StringType })
+        ) { backStack ->
             val id = backStack.arguments?.getString("userCropId").orEmpty()
             LogSaleScreen(userCropId = id, onDone = { navController.popBackStack() })
         }
+
         composable(Routes.Tasks.route) {
             TaskListScreen(
                 onBack = { navController.popBackStack() },
                 onAddTask = { navController.navigate(Routes.AddEditTask.createRoute()) },
-                onOpenDrawer = onOpenDrawer // <-- ADDED
+                onOpenDrawer = onOpenDrawer
             )
         }
 
-        // --- ADMIN ROUTE ---
         composable(Routes.Admin.route) {
-            AdminDashboardScreen(
-                onBack = { navController.popBackStack() }
-            )
+            AdminDashboardScreen(onBack = { navController.popBackStack() })
         }
 
-        composable(Routes.AddEditTask.route, arguments = listOf(navArgument("userCropId") { type = NavType.StringType; nullable = true; defaultValue = null })) { backStack ->
+        composable(
+            Routes.AddEditTask.route,
+            arguments = listOf(
+                navArgument("userCropId") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                }
+            )
+        ) { backStack ->
             val id = backStack.arguments?.getString("userCropId")?.takeIf { it.isNotBlank() }
             AddTaskScreen(prefilledUserCropId = id, onDone = { navController.popBackStack() })
         }
@@ -128,24 +215,28 @@ fun AgriNavHost(
         composable(Routes.Prices.route) {
             MarketPriceScreen(
                 onBack = { navController.popBackStack() },
-                onOpenDrawer = onOpenDrawer // <-- ADDED
+                onOpenDrawer = onOpenDrawer
             )
         }
 
         composable(Routes.Reports.route) {
             ReportsScreen(
                 onBack = { navController.popBackStack() },
-                onOpenCropReport = { id -> navController.navigate(Routes.ReportDetail.createRoute(id)) },
-                onOpenDrawer = onOpenDrawer // <-- ADDED
+                onOpenCropReport = { id ->
+                    navController.navigate(Routes.ReportDetail.createRoute(id))
+                },
+                onOpenDrawer = onOpenDrawer
             )
         }
 
-        composable(Routes.ReportDetail.route, arguments = listOf(navArgument("userCropId") { type = NavType.StringType })) { backStack ->
+        composable(
+            Routes.ReportDetail.route,
+            arguments = listOf(navArgument("userCropId") { type = NavType.StringType })
+        ) { backStack ->
             val id = backStack.arguments?.getString("userCropId").orEmpty()
             ReportDetailScreen(userCropId = id, onBack = { navController.popBackStack() })
         }
 
-        // --- SETTINGS & ACCESSIBILITY ---
         composable(Routes.Settings.route) {
             SettingsScreen(
                 onBack = { navController.popBackStack() },
@@ -153,7 +244,7 @@ fun AgriNavHost(
                 onAccessibilityClick = { navController.navigate(Routes.Accessibility.route) },
                 onSignOutSuccess = {
                     navController.navigate(Routes.Login.route) {
-                        popUpTo(0) { inclusive = true } // Clears the entire backstack on sign out
+                        popUpTo(0) { inclusive = true }
                     }
                 }
             )

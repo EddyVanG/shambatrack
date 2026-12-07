@@ -140,7 +140,7 @@ fun ReportsScreen(
                             BarChart(
                                 data = comparison.map {
                                     val name = it.displayName.take(8)
-                                    name to it.netProfit.coerceAtLeast(0.0)
+                                    name to it.netProfit
                                 }
                             )
                         }

@@ -25,7 +25,7 @@ class SyncScheduler @Inject constructor(
 
         WorkManager.getInstance(context).enqueueUniqueWork(
             "AgriAppSync",
-            ExistingWorkPolicy.REPLACE, // Replaces pending work to avoid duplicates
+            ExistingWorkPolicy.APPEND_OR_REPLACE,
             syncRequest
         )
     }

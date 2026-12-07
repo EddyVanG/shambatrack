@@ -3,7 +3,7 @@ package com.example.agriapp.core.constants
 object AppConstants {
     // Database
     const val DATABASE_NAME = "agriapp.db"
-    const val DATABASE_VERSION = 1
+    const val DATABASE_VERSION = 2
 
     // Preferences
     const val PREFS_NAME = "agriapp_prefs"

@@ -2,16 +2,19 @@ package com.example.agriapp.ui.screens.tasks
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.agriapp.core.util.UserSession
 import com.example.agriapp.data.local.entity.ScheduledTaskEntity
 import com.example.agriapp.data.local.entity.UserCropEntity
 import com.example.agriapp.data.repository.TaskRepository
 import com.example.agriapp.data.repository.UserCropRepository
 import com.example.agriapp.notifications.TaskNotificationScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -25,11 +28,13 @@ data class TaskFormState(
     val error: String? = null
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class TaskViewModel @Inject constructor(
     private val taskRepo: TaskRepository,
     private val userCropRepo: UserCropRepository,
-    private val scheduler: TaskNotificationScheduler
+    private val scheduler: TaskNotificationScheduler,
+    userSession: UserSession
 ) : ViewModel() {
 
     val upcomingTasks: StateFlow<List<ScheduledTaskEntity>> =
@@ -37,7 +42,8 @@ class TaskViewModel @Inject constructor(
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val userCrops: StateFlow<List<UserCropEntity>> =
-        userCropRepo.getUserCrops()
+        userSession.userId
+            .flatMapLatest { _ -> userCropRepo.getUserCrops() }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val _form = MutableStateFlow(TaskFormState())

@@ -28,18 +28,27 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 @Composable
 fun LoginScreen(
     onLoginSuccess: () -> Unit,
+    onLocationRequired: () -> Unit,
     onNavigateToRegister: () -> Unit,
+    onContinueAsGuest: () -> Unit,
     viewModel: AuthViewModel = hiltViewModel()
 ) {
     val state by viewModel.loginState.collectAsStateWithLifecycle()
 
     Scaffold { padding ->
         Column(
-            modifier = Modifier.fillMaxSize().padding(padding).padding(24.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .padding(24.dp),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text("Welcome Back", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.primary)
+            Text(
+                "Welcome Back",
+                style = MaterialTheme.typography.headlineLarge,
+                color = MaterialTheme.colorScheme.primary
+            )
             Spacer(Modifier.height(32.dp))
 
             OutlinedTextField(
@@ -62,24 +71,49 @@ fun LoginScreen(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            if (state.error != null) {
+            state.error?.let { message ->
                 Spacer(Modifier.height(8.dp))
-                Text(state.error ?: "", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                Text(
+                    message,
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall
+                )
             }
 
             Spacer(Modifier.height(24.dp))
 
             Button(
-                onClick = { viewModel.submitLogin(onLoginSuccess) },
+                onClick = {
+                    viewModel.submitLogin(
+                        onSuccess = onLoginSuccess,
+                        onLocationRequired = onLocationRequired
+                    )
+                },
                 enabled = !state.isSubmitting,
                 modifier = Modifier.fillMaxWidth().height(52.dp)
             ) {
-                if (state.isSubmitting) CircularProgressIndicator(color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp, modifier = Modifier.height(20.dp))
-                else Text("Sign In")
+                if (state.isSubmitting) {
+                    CircularProgressIndicator(
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.height(20.dp)
+                    )
+                } else {
+                    Text("Sign In")
+                }
             }
 
             Spacer(Modifier.height(8.dp))
-            TextButton(onClick = onNavigateToRegister) { Text("Don't have an account? Register") }
+            TextButton(onClick = onNavigateToRegister) {
+                Text("Don't have an account? Register")
+            }
+
+            TextButton(
+                onClick = onContinueAsGuest,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Continue Without Account", color = MaterialTheme.colorScheme.secondary)
+            }
         }
     }
 }

@@ -1,3 +1,4 @@
+
 package com.example.agriapp.data.remote.api
 
 import com.example.agriapp.data.remote.dto.OpenMeteoResponse
@@ -13,33 +14,45 @@ class WeatherApi @Inject constructor(
     private val client: HttpClient
 ) {
 
-    /**
-     * Fetch 7-day forecast from Open-Meteo.
-     * Free, no API key. Docs: https://open-meteo.com/en/docs
-     */
     suspend fun getForecast(
         latitude: Double,
         longitude: Double
     ): OpenMeteoResponse {
-        return client.get("https://api.open-meteo.com/v1/forecast") {
+
+        return client.get(
+            "https://api.open-meteo.com/v1/forecast"
+        ) {
+
             parameter("latitude", latitude)
             parameter("longitude", longitude)
-            parameter("daily", listOf(
-                "temperature_2m_max",
-                "temperature_2m_min",
-                "precipitation_sum",
-                "precipitation_probability_max",
-                "windspeed_10m_max",
-                "uv_index_max"
-            ).joinToString(","))
-            parameter("current", listOf(
-                "temperature_2m",
-                "relative_humidity_2m",
-                "wind_speed_10m",
-                "weather_code"
-            ).joinToString(","))
+
+            parameter(
+                "daily",
+                listOf(
+                    "temperature_2m_max",
+                    "temperature_2m_min",
+                    "precipitation_sum",
+                    "precipitation_probability_max",
+                    "windspeed_10m_max",
+                    "uv_index_max",
+                    "weather_code",
+                    "relative_humidity_2m_mean"
+                ).joinToString(",")
+            )
+
+            parameter(
+                "current",
+                listOf(
+                    "temperature_2m",
+                    "relative_humidity_2m",
+                    "wind_speed_10m",
+                    "weather_code"
+                ).joinToString(",")
+            )
+
             parameter("timezone", "Africa/Nairobi")
             parameter("forecast_days", 7)
+
         }.body()
     }
 }

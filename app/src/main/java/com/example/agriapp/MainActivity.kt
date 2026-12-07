@@ -13,9 +13,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.core.content.ContextCompat
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen // <-- IMPORT
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.example.agriapp.core.util.UserSession
 import com.example.agriapp.ui.components.AppDrawer
 import com.example.agriapp.ui.navigation.AgriNavHost
 import com.example.agriapp.ui.navigation.BottomNavBar
@@ -24,29 +30,57 @@ import com.example.agriapp.ui.navigation.bottomNavItems
 import com.example.agriapp.ui.theme.AgriAppTheme
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+
+    @Inject
+    lateinit var userSession: UserSession
 
     private val notificationPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { /* no-op */ }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // 1. Install Splash Screen BEFORE super.onCreate
+        val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
         requestNotificationPermissionIfNeeded()
 
+        // 2. Keep splash screen visible until Compose draws its first frame
+        var keepSplashOnScreen = true
+        splashScreen.setKeepOnScreenCondition { keepSplashOnScreen }
+
         setContent {
-            AgriAppTheme {
+            val accessibility by userSession.accessibilitySettings.collectAsStateWithLifecycle()
+            val defaultHaptic = LocalHapticFeedback.current
+            val noOpHaptic = remember {
+                object : HapticFeedback {
+                    override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) = Unit
+                }
+            }
+            val activeHaptic = if (accessibility.hapticFeedbackEnabled) defaultHaptic else noOpHaptic
+
+            AgriAppTheme(
+                largeText = accessibility.largeTextEnabled,
+                highContrast = accessibility.highContrastEnabled
+            ) {
+                CompositionLocalProvider(LocalHapticFeedback provides activeHaptic) {
+                    // 3. Now that Compose is running, let the splash screen disappear smoothly
+                    keepSplashOnScreen = false
+
                 val navController = rememberNavController()
                 val backStack by navController.currentBackStackEntryAsState()
                 val currentRoute = backStack?.destination?.route
                 val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
                 val scope = rememberCoroutineScope()
 
+                // Hide bottom bar on auth/location setup screens
                 val hiddenRoutes = setOf(
                     Routes.Splash.route,
+                    Routes.LocationSetup.route, // <-- ADDED
                     Routes.Login.route,
                     Routes.Register.route
                 )
@@ -161,10 +195,10 @@ class MainActivity : ComponentActivity() {
                         AgriNavHost(
                             navController = navController,
                             modifier = Modifier.padding(bottom = innerPadding.calculateBottomPadding()),
-                            // Pass the drawer opener down to the nav host
                             onOpenDrawer = { scope.launch { drawerState.open() } }
                         )
                     }
+                }
                 }
             }
         }

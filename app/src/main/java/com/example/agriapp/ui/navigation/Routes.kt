@@ -13,6 +13,8 @@ sealed class Routes(val route: String) {
     data object Settings : Routes("settings")
     data object Weather : Routes("weather")
     data object Accessibility : Routes("accessibility")
+    // Inside your Routes.kt:
+    data object LocationSetup : Routes("location_setup")
 
     // --- NEW ADMIN ROUTE ---
     data object Admin : Routes("admin")
