@@ -1,4 +1,4 @@
-package com.example.agriapp.data.sync
+package com.example.agriapp.sync
 
 import android.content.Context
 import android.net.ConnectivityManager
@@ -10,6 +10,7 @@ import com.example.agriapp.core.util.UserSession
 import com.example.agriapp.data.local.dao.*
 import com.example.agriapp.data.local.entity.*
 import com.example.agriapp.data.local.seed.DatabaseSeeder
+import com.example.agriapp.data.sync.OutboxWriter
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import io.github.jan.supabase.SupabaseClient
@@ -17,6 +18,7 @@ import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.from
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 import timber.log.Timber
 
@@ -39,79 +41,97 @@ class SyncWorker @AssistedInject constructor(
     private val json = Json { ignoreUnknownKeys = true }
 
     override suspend fun doWork(): Result {
-        // Ensure persisted session & seeded master crops exist even if WorkManager
-        // launched in a fresh process.
-        databaseSeeder.seedIfNeeded()
-        if (userSession.currentUserId() == UserSession.LOCAL_USER_ID) {
-            userSession.loadSession()
-        }
-        val userId = userSession.currentUserId()
+        return try {
+            databaseSeeder.seedIfNeeded()
 
-        // --- 1. OFFLINE CHECK ---
-        val connectivityManager =
-            applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        val networkCapabilities =
-            connectivityManager.getNetworkCapabilities(connectivityManager.activeNetwork)
-        val isOnline =
-            networkCapabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
-
-        if (!isOnline) {
-            userSession.updateSyncState(UserSession.SyncStatus.OFFLINE)
-            return Result.retry()
-        }
-
-        // --- 2. SYNCING STATE ---
-        userSession.updateSyncState(UserSession.SyncStatus.SYNCING)
-
-        try {
-            // Ensure Supabase Auth has finished loading persisted tokens before queries
-            try {
-                supabase.auth.awaitInitialization()
-            } catch (t: Throwable) {
-                Timber.w(t, "Supabase auth awaitInitialization failed")
+            if (userSession.currentUserId() == UserSession.LOCAL_USER_ID) {
+                userSession.loadSession()
             }
 
+            val sessionUserId = userSession.currentUserId()
+
+            val connectivityManager =
+                applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            val networkCapabilities =
+                connectivityManager.getNetworkCapabilities(connectivityManager.activeNetwork)
+            val isOnline =
+                networkCapabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+
+            if (!isOnline) {
+                userSession.updateSyncState(UserSession.SyncStatus.OFFLINE)
+                return Result.retry()
+            }
+
+            userSession.updateSyncState(UserSession.SyncStatus.SYNCING)
+
+            // Market prices are public/reference data and may be refreshed for guests too.
             pullMarketPrices()
 
-            var hadPushFailure = false
-            if (userId != UserSession.LOCAL_USER_ID && userId.isNotBlank()) {
-                val pendingItems = outboxDao.getPendingBatch(limit = 50, maxRetries = 5)
-                for (item in pendingItems) {
-                    try {
-                        when (item.entityType) {
-                            "UserCrop" -> syncUserCrop(item, userId)
-                            "ActivityLog" -> syncActivityLog(item)
-                            "Sale" -> syncSale(item)
-                            "ScheduledTask" -> syncScheduledTask(item)
-                            else -> outboxDao.delete(item.id)
-                        }
-                        outboxDao.delete(item.id)
-                    } catch (e: Exception) {
-                        hadPushFailure = true
-                        Timber.e(e, "Failed syncing outbox item ${item.entityType}:${item.entityLocalId}")
-                        outboxDao.incrementRetry(item.id, e.message ?: "Unknown sync error")
-                    }
-                }
-
-                pullUserCrops(userId)
-                pullActivities()
-                pullSales()
-                pullTasks()
+            // Guest records remain safely in the local database and outbox until sign-in.
+            if (sessionUserId == UserSession.LOCAL_USER_ID || sessionUserId.isBlank()) {
+                userSession.updateSyncState(UserSession.SyncStatus.IDLE)
+                return Result.success()
             }
 
-            if (hadPushFailure || outboxDao.countPending(maxRetries = 5) > 0) {
+            supabase.auth.awaitInitialization()
+            val authenticatedUserId = supabase.auth.currentUserOrNull()?.id
+                ?: error("The saved app session has no active Supabase authentication session.")
+
+            require(authenticatedUserId == sessionUserId) {
+                "The app session and Supabase account do not match. Sign in again before syncing."
+            }
+
+            var hadPushFailure = false
+            val pendingItems = outboxDao.getPendingBatch(limit = 50, maxRetries = MAX_RETRIES)
+
+            for (item in pendingItems) {
+                try {
+                    when (item.entityType) {
+                        "UserCrop" -> syncUserCrop(item, authenticatedUserId)
+                        "ActivityLog" -> syncActivityLog(item, authenticatedUserId)
+                        "Sale" -> syncSale(item, authenticatedUserId)
+                        "ScheduledTask" -> syncScheduledTask(item, authenticatedUserId)
+                        else -> error("Unsupported outbox entity type '${item.entityType}'. Record retained for investigation.")
+                    }
+                    outboxDao.delete(item.id)
+                } catch (e: Exception) {
+                    hadPushFailure = true
+                    Timber.e(
+                        e,
+                        "Failed syncing outbox item %s:%s",
+                        item.entityType,
+                        item.entityLocalId
+                    )
+                    outboxDao.incrementRetry(item.id, e.message ?: "Unknown sync error")
+                }
+            }
+
+            pullUserCrops(authenticatedUserId)
+            pullActivities(authenticatedUserId)
+            pullSales(authenticatedUserId)
+            pullTasks(authenticatedUserId)
+
+            val retryableCount = outboxDao.countPending(MAX_RETRIES)
+            val retainedCount = outboxDao.countAll()
+
+            if (hadPushFailure || retryableCount > 0) {
                 userSession.updateSyncState(UserSession.SyncStatus.ERROR)
                 return Result.retry()
             }
 
-            // --- 3. SUCCESS STATE ---
-            userSession.updateSyncState(UserSession.SyncStatus.SUCCESS)
-            return Result.success()
+            // Exhausted or unsupported items are never silently deleted or reported as synced.
+            if (retainedCount > 0) {
+                userSession.updateSyncState(UserSession.SyncStatus.ERROR)
+                Timber.e("%d outbox item(s) remain after reaching the retry limit.", retainedCount)
+                return Result.failure()
+            }
 
+            userSession.updateSyncState(UserSession.SyncStatus.SUCCESS)
+            Result.success()
         } catch (e: Exception) {
             Timber.e(e, "SyncWorker failed")
             userSession.updateSyncState(UserSession.SyncStatus.ERROR)
-            return Result.retry()
+            Result.retry()
         }
     }
 
@@ -119,61 +139,82 @@ class SyncWorker @AssistedInject constructor(
         try {
             val remotePrices =
                 supabase.from("market_prices").select().decodeList<MarketPriceRemoteModel>()
+
             if (remotePrices.isNotEmpty()) {
-                marketPriceDao.upsertAll(remotePrices.map { remote ->
-                    MarketPriceEntity(
-                        id = remote.id,
-                        cropId = remote.cropId,
-                        year = remote.year,
-                        month = remote.month,
-                        averagePrice = remote.averagePrice,
-                        region = remote.region,
-                        source = remote.source,
-                        priceType = remote.priceType,
-                        updatedAt = remote.updatedAt,
-                        syncStatus = SyncStatus.SYNCED.name,
-                        isDeleted = remote.isDeleted
-                    )
-                })
+                marketPriceDao.upsertAll(
+                    remotePrices.map { remote ->
+                        MarketPriceEntity(
+                            id = remote.id,
+                            cropId = remote.cropId,
+                            year = remote.year,
+                            month = remote.month,
+                            averagePrice = remote.averagePrice,
+                            region = remote.region,
+                            source = remote.source,
+                            priceType = remote.priceType,
+                            updatedAt = remote.updatedAt,
+                            syncStatus = SyncStatus.SYNCED.name,
+                            isDeleted = remote.isDeleted
+                        )
+                    }
+                )
             }
         } catch (e: Exception) {
+            // Market-price refresh is non-blocking; user data sync must still run.
             Timber.e(e, "Failed pulling market prices")
         }
     }
 
+    private suspend fun requireOwnedCrop(userCropId: String, userId: String): UserCropEntity {
+        val crop = userCropDao.getUserCropIncludingDeleted(userCropId)
+            ?: error("Cannot sync child record: parent crop '$userCropId' does not exist locally.")
+
+        require(crop.userId == userId) {
+            "Refusing to sync record for crop '$userCropId' because it belongs to another user."
+        }
+        return crop
+    }
+
     private suspend fun syncUserCrop(item: OutboxEntity, userId: String) {
         val entity = json.decodeFromString<UserCropEntity>(item.payloadJson)
-        if (item.operation == OutboxWriter.Operation.DELETE.name) {
-            supabase.from("user_crops").delete { filter { eq("id", entity.id) } }
-        } else {
-            supabase.from("user_crops").upsert(
-                UserCropRemoteModel(
-                    id = entity.id,
-                    userId = userId,
-                    cropId = entity.cropId,
-                    displayName = entity.displayName,
-                    startDate = entity.startDate,
-                    expectedHarvestDate = entity.expectedHarvestDate,
-                    status = entity.status,
-                    notes = entity.notes,
-                    updatedAt = entity.updatedAt,
-                    isDeleted = entity.isDeleted,
-                    deviceId = entity.deviceId
-                )
-            )
-            userCropDao.markSynced(entity.id, SyncStatus.SYNCED.name, entity.id)
+
+        require(entity.userId == userId) {
+            "Refusing to sync crop '${entity.id}': its local owner does not match the signed-in account."
         }
+
+        val deleted = item.operation == OutboxWriter.Operation.DELETE.name || entity.isDeleted
+
+        supabase.from("user_crops").upsert(
+            UserCropRemoteModel(
+                id = entity.id,
+                userId = userId,
+                cropId = entity.cropId,
+                displayName = entity.displayName,
+                startDate = entity.startDate,
+                expectedHarvestDate = entity.expectedHarvestDate,
+                status = entity.status,
+                notes = entity.notes,
+                updatedAt = entity.updatedAt,
+                isDeleted = deleted,
+                deviceId = entity.deviceId
+            )
+        )
+        userCropDao.markSynced(entity.id, SyncStatus.SYNCED.name, entity.id)
     }
 
     private suspend fun pullUserCrops(userId: String) {
         val remoteCrops = supabase.from("user_crops")
             .select { filter { eq("user_id", userId) } }
             .decodeList<UserCropRemoteModel>()
+
         for (remote in remoteCrops) {
+            if (remote.userId != userId) continue
+
             if (cropDao.getCropById(remote.cropId) == null) {
-                Timber.w("Skipping remote crop ${remote.id} with unknown cropId ${remote.cropId}")
+                Timber.w("Skipping remote crop %s with unknown cropId %s", remote.id, remote.cropId)
                 continue
             }
+
             val local = userCropDao.getUserCropIncludingDeleted(remote.id)
             if (local == null) {
                 if (!remote.isDeleted) {
@@ -190,12 +231,16 @@ class SyncWorker @AssistedInject constructor(
                             remoteId = remote.id,
                             updatedAt = remote.updatedAt,
                             syncStatus = SyncStatus.SYNCED.name,
-                            isDeleted = remote.isDeleted,
+                            isDeleted = false,
                             deviceId = remote.deviceId
                         )
                     )
                 }
-            } else if (local.syncStatus != SyncStatus.PENDING.name && local.syncStatus != SyncStatus.CONFLICT.name) {
+            } else if (
+                local.userId == userId &&
+                local.syncStatus != SyncStatus.PENDING.name &&
+                local.syncStatus != SyncStatus.CONFLICT.name
+            ) {
                 userCropDao.update(
                     local.copy(
                         userId = remote.userId,
@@ -214,38 +259,45 @@ class SyncWorker @AssistedInject constructor(
         }
     }
 
-    private suspend fun syncActivityLog(item: OutboxEntity) {
+    private suspend fun syncActivityLog(item: OutboxEntity, userId: String) {
         val entity = json.decodeFromString<ActivityLogEntity>(item.payloadJson)
-        if (item.operation == OutboxWriter.Operation.DELETE.name) {
-            supabase.from("activity_logs").delete { filter { eq("id", entity.id) } }
-        } else {
-            supabase.from("activity_logs").upsert(
-                ActivityLogRemoteModel(
-                    id = entity.id,
-                    userCropId = entity.userCropId,
-                    activityName = entity.activityName,
-                    activityType = entity.activityType,
-                    category = entity.category,
-                    cost = entity.cost,
-                    date = entity.date,
-                    notes = entity.notes,
-                    updatedAt = entity.updatedAt,
-                    isDeleted = entity.isDeleted,
-                    deviceId = entity.deviceId
-                )
+        requireOwnedCrop(entity.userCropId, userId)
+        val deleted = item.operation == OutboxWriter.Operation.DELETE.name || entity.isDeleted
+
+        supabase.from("activity_logs").upsert(
+            ActivityLogRemoteModel(
+                id = entity.id,
+                userId = userId,
+                userCropId = entity.userCropId,
+                activityName = entity.activityName,
+                activityType = entity.activityType,
+                category = entity.category,
+                cost = entity.cost,
+                date = entity.date,
+                notes = entity.notes,
+                updatedAt = entity.updatedAt,
+                deletedAt = if (deleted) entity.updatedAt else null,
+                deviceId = entity.deviceId
             )
-            activityLogDao.markSynced(entity.id, SyncStatus.SYNCED.name, entity.id)
-        }
+        )
+        activityLogDao.markSynced(entity.id, SyncStatus.SYNCED.name, entity.id)
     }
 
-    private suspend fun pullActivities() {
-        val remoteActivities =
-            supabase.from("activity_logs").select().decodeList<ActivityLogRemoteModel>()
+    private suspend fun pullActivities(userId: String) {
+        val remoteActivities = supabase.from("activity_logs")
+            .select { filter { eq("user_id", userId) } }
+            .decodeList<ActivityLogRemoteModel>()
+
         for (remote in remoteActivities) {
-            if (userCropDao.getUserCropIncludingDeleted(remote.userCropId) == null) continue
+            if (remote.userId != userId) continue
+            val parent = userCropDao.getUserCropIncludingDeleted(remote.userCropId) ?: continue
+            if (parent.userId != userId) continue
+
             val local = activityLogDao.getActivity(remote.id)
+            val deleted = remote.deletedAt != null
+
             if (local == null) {
-                if (!remote.isDeleted) {
+                if (!deleted) {
                     activityLogDao.insert(
                         ActivityLogEntity(
                             id = remote.id,
@@ -259,12 +311,15 @@ class SyncWorker @AssistedInject constructor(
                             remoteId = remote.id,
                             updatedAt = remote.updatedAt,
                             syncStatus = SyncStatus.SYNCED.name,
-                            isDeleted = remote.isDeleted,
+                            isDeleted = false,
                             deviceId = remote.deviceId
                         )
                     )
                 }
-            } else if (local.syncStatus != SyncStatus.PENDING.name && local.syncStatus != SyncStatus.CONFLICT.name) {
+            } else if (
+                local.syncStatus != SyncStatus.PENDING.name &&
+                local.syncStatus != SyncStatus.CONFLICT.name
+            ) {
                 activityLogDao.update(
                     local.copy(
                         activityName = remote.activityName,
@@ -275,7 +330,7 @@ class SyncWorker @AssistedInject constructor(
                         notes = remote.notes,
                         remoteId = remote.id,
                         updatedAt = remote.updatedAt,
-                        isDeleted = remote.isDeleted,
+                        isDeleted = deleted,
                         syncStatus = SyncStatus.SYNCED.name
                     )
                 )
@@ -283,38 +338,46 @@ class SyncWorker @AssistedInject constructor(
         }
     }
 
-    private suspend fun syncSale(item: OutboxEntity) {
+    private suspend fun syncSale(item: OutboxEntity, userId: String) {
         val entity = json.decodeFromString<SaleEntity>(item.payloadJson)
-        if (item.operation == OutboxWriter.Operation.DELETE.name) {
-            supabase.from("sales").delete { filter { eq("id", entity.id) } }
-        } else {
-            supabase.from("sales").upsert(
-                SaleRemoteModel(
-                    id = entity.id,
-                    userCropId = entity.userCropId,
-                    quantity = entity.quantity,
-                    unit = entity.unit,
-                    pricePerUnit = entity.pricePerUnit,
-                    totalAmount = entity.totalAmount,
-                    date = entity.date,
-                    buyer = entity.buyer,
-                    notes = entity.notes,
-                    updatedAt = entity.updatedAt,
-                    isDeleted = entity.isDeleted,
-                    deviceId = entity.deviceId
-                )
+        requireOwnedCrop(entity.userCropId, userId)
+        val deleted = item.operation == OutboxWriter.Operation.DELETE.name || entity.isDeleted
+
+        supabase.from("sales").upsert(
+            SaleRemoteModel(
+                id = entity.id,
+                userId = userId,
+                userCropId = entity.userCropId,
+                quantity = entity.quantity,
+                unit = entity.unit,
+                pricePerUnit = entity.pricePerUnit,
+                totalAmount = entity.totalAmount,
+                date = entity.date,
+                buyer = entity.buyer,
+                notes = entity.notes,
+                updatedAt = entity.updatedAt,
+                deletedAt = if (deleted) entity.updatedAt else null,
+                deviceId = entity.deviceId
             )
-            saleDao.markSynced(entity.id, SyncStatus.SYNCED.name, entity.id)
-        }
+        )
+        saleDao.markSynced(entity.id, SyncStatus.SYNCED.name, entity.id)
     }
 
-    private suspend fun pullSales() {
-        val remoteSales = supabase.from("sales").select().decodeList<SaleRemoteModel>()
+    private suspend fun pullSales(userId: String) {
+        val remoteSales = supabase.from("sales")
+            .select { filter { eq("user_id", userId) } }
+            .decodeList<SaleRemoteModel>()
+
         for (remote in remoteSales) {
-            if (userCropDao.getUserCropIncludingDeleted(remote.userCropId) == null) continue
+            if (remote.userId != userId) continue
+            val parent = userCropDao.getUserCropIncludingDeleted(remote.userCropId) ?: continue
+            if (parent.userId != userId) continue
+
             val local = saleDao.getSale(remote.id)
+            val deleted = remote.deletedAt != null
+
             if (local == null) {
-                if (!remote.isDeleted) {
+                if (!deleted) {
                     saleDao.insert(
                         SaleEntity(
                             id = remote.id,
@@ -329,12 +392,15 @@ class SyncWorker @AssistedInject constructor(
                             remoteId = remote.id,
                             updatedAt = remote.updatedAt,
                             syncStatus = SyncStatus.SYNCED.name,
-                            isDeleted = remote.isDeleted,
+                            isDeleted = false,
                             deviceId = remote.deviceId
                         )
                     )
                 }
-            } else if (local.syncStatus != SyncStatus.PENDING.name && local.syncStatus != SyncStatus.CONFLICT.name) {
+            } else if (
+                local.syncStatus != SyncStatus.PENDING.name &&
+                local.syncStatus != SyncStatus.CONFLICT.name
+            ) {
                 saleDao.update(
                     local.copy(
                         quantity = remote.quantity,
@@ -346,7 +412,7 @@ class SyncWorker @AssistedInject constructor(
                         notes = remote.notes,
                         remoteId = remote.id,
                         updatedAt = remote.updatedAt,
-                        isDeleted = remote.isDeleted,
+                        isDeleted = deleted,
                         syncStatus = SyncStatus.SYNCED.name
                     )
                 )
@@ -354,38 +420,51 @@ class SyncWorker @AssistedInject constructor(
         }
     }
 
-    private suspend fun syncScheduledTask(item: OutboxEntity) {
+    private suspend fun syncScheduledTask(item: OutboxEntity, userId: String) {
         val entity = json.decodeFromString<ScheduledTaskEntity>(item.payloadJson)
-        if (item.operation == OutboxWriter.Operation.DELETE.name) {
-            supabase.from("scheduled_tasks").delete { filter { eq("id", entity.id) } }
-        } else {
-            supabase.from("scheduled_tasks").upsert(
-                ScheduledTaskRemoteModel(
-                    id = entity.id,
-                    userCropId = entity.userCropId,
-                    taskName = entity.taskName,
-                    description = entity.description,
-                    dueDate = entity.dueDate,
-                    isCompleted = entity.isCompleted,
-                    completedAt = entity.completedAt,
-                    createdAt = entity.createdAt,
-                    updatedAt = entity.updatedAt,
-                    isDeleted = entity.isDeleted,
-                    deviceId = entity.deviceId
-                )
+        requireOwnedCrop(entity.userCropId, userId)
+        val deleted = item.operation == OutboxWriter.Operation.DELETE.name || entity.isDeleted
+
+        supabase.from("scheduled_tasks").upsert(
+            ScheduledTaskRemoteModel(
+                id = entity.id,
+                userId = userId,
+                userCropId = entity.userCropId,
+                taskName = entity.taskName,
+                description = entity.description,
+                dueDate = entity.dueDate,
+                isCompleted = entity.isCompleted,
+                completedAt = entity.completedAt,
+                createdAtMs = entity.createdAt,
+                updatedAt = entity.updatedAt,
+                deletedAt = if (deleted) entity.updatedAt else null,
+                deviceId = entity.deviceId
             )
-            scheduledTaskDao.update(entity.copy(syncStatus = SyncStatus.SYNCED.name, remoteId = entity.id))
-        }
+        )
+        scheduledTaskDao.update(
+            entity.copy(
+                syncStatus = SyncStatus.SYNCED.name,
+                remoteId = entity.id,
+                isDeleted = deleted
+            )
+        )
     }
 
-    private suspend fun pullTasks() {
-        val remoteTasks =
-            supabase.from("scheduled_tasks").select().decodeList<ScheduledTaskRemoteModel>()
+    private suspend fun pullTasks(userId: String) {
+        val remoteTasks = supabase.from("scheduled_tasks")
+            .select { filter { eq("user_id", userId) } }
+            .decodeList<ScheduledTaskRemoteModel>()
+
         for (remote in remoteTasks) {
-            if (userCropDao.getUserCropIncludingDeleted(remote.userCropId) == null) continue
+            if (remote.userId != userId) continue
+            val parent = userCropDao.getUserCropIncludingDeleted(remote.userCropId) ?: continue
+            if (parent.userId != userId) continue
+
             val local = scheduledTaskDao.getTaskById(remote.id)
+            val deleted = remote.deletedAt != null
+
             if (local == null) {
-                if (!remote.isDeleted) {
+                if (!deleted) {
                     scheduledTaskDao.insert(
                         ScheduledTaskEntity(
                             id = remote.id,
@@ -395,16 +474,19 @@ class SyncWorker @AssistedInject constructor(
                             dueDate = remote.dueDate,
                             isCompleted = remote.isCompleted,
                             completedAt = remote.completedAt,
-                            createdAt = remote.createdAt,
+                            createdAt = remote.createdAtMs,
                             remoteId = remote.id,
                             updatedAt = remote.updatedAt,
                             syncStatus = SyncStatus.SYNCED.name,
-                            isDeleted = remote.isDeleted,
+                            isDeleted = false,
                             deviceId = remote.deviceId
                         )
                     )
                 }
-            } else if (local.syncStatus != SyncStatus.PENDING.name && local.syncStatus != SyncStatus.CONFLICT.name) {
+            } else if (
+                local.syncStatus != SyncStatus.PENDING.name &&
+                local.syncStatus != SyncStatus.CONFLICT.name
+            ) {
                 scheduledTaskDao.update(
                     local.copy(
                         taskName = remote.taskName,
@@ -412,18 +494,22 @@ class SyncWorker @AssistedInject constructor(
                         dueDate = remote.dueDate,
                         isCompleted = remote.isCompleted,
                         completedAt = remote.completedAt,
+                        createdAt = remote.createdAtMs,
                         remoteId = remote.id,
                         updatedAt = remote.updatedAt,
-                        isDeleted = remote.isDeleted,
+                        isDeleted = deleted,
                         syncStatus = SyncStatus.SYNCED.name
                     )
                 )
             }
         }
     }
+
+    companion object {
+        private const val MAX_RETRIES = 5
+    }
 }
 
-// --- DTOs ---
 @Serializable
 data class UserCropRemoteModel(
     val id: String,
@@ -442,6 +528,7 @@ data class UserCropRemoteModel(
 @Serializable
 data class ActivityLogRemoteModel(
     val id: String,
+    @SerialName("user_id") val userId: String,
     @SerialName("user_crop_id") val userCropId: String,
     @SerialName("activity_name") val activityName: String,
     @SerialName("activity_type") val activityType: String,
@@ -450,13 +537,14 @@ data class ActivityLogRemoteModel(
     val date: Long,
     val notes: String? = null,
     @SerialName("updated_at") val updatedAt: Long,
-    @SerialName("is_deleted") val isDeleted: Boolean = false,
+    @SerialName("deleted_at") val deletedAt: Long? = null,
     @SerialName("device_id") val deviceId: String? = null
 )
 
 @Serializable
 data class SaleRemoteModel(
     val id: String,
+    @SerialName("user_id") val userId: String,
     @SerialName("user_crop_id") val userCropId: String,
     val quantity: Double,
     val unit: String,
@@ -466,22 +554,23 @@ data class SaleRemoteModel(
     val buyer: String? = null,
     val notes: String? = null,
     @SerialName("updated_at") val updatedAt: Long,
-    @SerialName("is_deleted") val isDeleted: Boolean = false,
+    @SerialName("deleted_at") val deletedAt: Long? = null,
     @SerialName("device_id") val deviceId: String? = null
 )
 
 @Serializable
 data class ScheduledTaskRemoteModel(
     val id: String,
+    @SerialName("user_id") val userId: String,
     @SerialName("user_crop_id") val userCropId: String,
     @SerialName("task_name") val taskName: String,
     val description: String? = null,
     @SerialName("due_date") val dueDate: Long,
     @SerialName("is_completed") val isCompleted: Boolean = false,
     @SerialName("completed_at") val completedAt: Long? = null,
-    @SerialName("created_at") val createdAt: Long = System.currentTimeMillis(),
+    @SerialName("created_at_ms") val createdAtMs: Long,
     @SerialName("updated_at") val updatedAt: Long,
-    @SerialName("is_deleted") val isDeleted: Boolean = false,
+    @SerialName("deleted_at") val deletedAt: Long? = null,
     @SerialName("device_id") val deviceId: String? = null
 )
 

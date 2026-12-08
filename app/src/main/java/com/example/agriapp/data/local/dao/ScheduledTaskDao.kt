@@ -15,34 +15,64 @@ interface ScheduledTaskDao {
     suspend fun getTaskById(id: String): ScheduledTaskEntity?
 
     @Query("""
-        SELECT * FROM scheduled_tasks
-        WHERE userCropId = :userCropId AND isDeleted = 0
-        ORDER BY dueDate ASC
+        SELECT st.* FROM scheduled_tasks AS st
+        INNER JOIN user_crops AS uc ON uc.id = st.userCropId
+        WHERE st.id = :id
+          AND uc.userId = :userId
+          AND uc.isDeleted = 0
+        LIMIT 1
     """)
-    fun getTasksForCrop(userCropId: String): Flow<List<ScheduledTaskEntity>>
+    suspend fun getTaskByIdForUser(id: String, userId: String): ScheduledTaskEntity?
 
     @Query("""
-        SELECT * FROM scheduled_tasks
-        WHERE isCompleted = 0 AND isDeleted = 0
-        ORDER BY dueDate ASC
+        SELECT st.* FROM scheduled_tasks AS st
+        INNER JOIN user_crops AS uc ON uc.id = st.userCropId
+        WHERE st.userCropId = :userCropId
+          AND uc.userId = :userId
+          AND uc.isDeleted = 0
+          AND st.isDeleted = 0
+        ORDER BY st.dueDate ASC
     """)
-    fun getUpcomingTasks(): Flow<List<ScheduledTaskEntity>>
+    fun getTasksForCrop(userCropId: String, userId: String): Flow<List<ScheduledTaskEntity>>
 
     @Query("""
-        SELECT * FROM scheduled_tasks
-        WHERE isCompleted = 0 AND isDeleted = 0
-        AND dueDate BETWEEN :startOfDay AND :endOfDay
-        ORDER BY dueDate ASC
+        SELECT st.* FROM scheduled_tasks AS st
+        INNER JOIN user_crops AS uc ON uc.id = st.userCropId
+        WHERE uc.userId = :userId
+          AND uc.isDeleted = 0
+          AND st.isCompleted = 0
+          AND st.isDeleted = 0
+        ORDER BY st.dueDate ASC
     """)
-    fun getTasksDueToday(startOfDay: Long, endOfDay: Long): Flow<List<ScheduledTaskEntity>>
+    fun getUpcomingTasks(userId: String): Flow<List<ScheduledTaskEntity>>
 
-    // --- THIS IS THE MISSING FUNCTION ---
     @Query("""
-        SELECT * FROM scheduled_tasks
-        WHERE isCompleted = 0 AND isDeleted = 0 AND dueDate <= :endOfDay
-        ORDER BY dueDate ASC
+        SELECT st.* FROM scheduled_tasks AS st
+        INNER JOIN user_crops AS uc ON uc.id = st.userCropId
+        WHERE uc.userId = :userId
+          AND uc.isDeleted = 0
+          AND st.isCompleted = 0
+          AND st.isDeleted = 0
+          AND st.dueDate BETWEEN :startOfDay AND :endOfDay
+        ORDER BY st.dueDate ASC
     """)
-    suspend fun getTasksDueBy(endOfDay: Long): List<ScheduledTaskEntity>
+    fun getTasksDueToday(
+        startOfDay: Long,
+        endOfDay: Long,
+        userId: String
+    ): Flow<List<ScheduledTaskEntity>>
+
+    @Query("""
+        SELECT st.* FROM scheduled_tasks AS st
+        INNER JOIN user_crops AS uc ON uc.id = st.userCropId
+        WHERE uc.userId = :userId
+          AND uc.isDeleted = 0
+          AND st.isCompleted = 0
+          AND st.isDeleted = 0
+          AND st.dueDate <= :endOfDay
+        ORDER BY st.dueDate ASC
+    """)
+    suspend fun getTasksDueBy(endOfDay: Long, userId: String): List<ScheduledTaskEntity>
 
     @Query("SELECT * FROM scheduled_tasks WHERE userCropId = :userCropId")
     suspend fun getAllForCropOnce(userCropId: String): List<ScheduledTaskEntity>

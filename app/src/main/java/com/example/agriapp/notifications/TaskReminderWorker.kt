@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import com.example.agriapp.core.util.UserSession
 import com.example.agriapp.data.local.dao.ScheduledTaskDao
 import com.example.agriapp.data.local.dao.UserCropDao
 import dagger.assisted.Assisted
@@ -16,17 +17,23 @@ class TaskReminderWorker @AssistedInject constructor(
     @Assisted params: WorkerParameters,
     private val taskDao: ScheduledTaskDao,
     private val userCropDao: UserCropDao,
+    private val userSession: UserSession,
     private val notificationHelper: NotificationHelper
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
-        val taskId = inputData.getString(KEY_TASK_ID)
-
         return try {
+            if (userSession.currentUserId() == UserSession.LOCAL_USER_ID) {
+                userSession.loadSession()
+            }
+
+            val userId = userSession.currentUserId()
+            val taskId = inputData.getString(KEY_TASK_ID)
+
             if (taskId != null) {
-                notifySingleTask(taskId)
+                notifySingleTask(taskId, userId)
             } else {
-                notifyTasksDueToday()
+                notifyTasksDueToday(userId)
             }
             Result.success()
         } catch (t: Throwable) {
@@ -35,7 +42,7 @@ class TaskReminderWorker @AssistedInject constructor(
         }
     }
 
-    private suspend fun notifyTasksDueToday() {
+    private suspend fun notifyTasksDueToday(userId: String) {
         val endOfToday = java.util.Calendar.getInstance().apply {
             set(java.util.Calendar.HOUR_OF_DAY, 23)
             set(java.util.Calendar.MINUTE, 59)
@@ -43,34 +50,30 @@ class TaskReminderWorker @AssistedInject constructor(
             set(java.util.Calendar.MILLISECOND, 999)
         }.timeInMillis
 
-        val dueTasks = taskDao.getTasksDueBy(endOfToday)
+        val dueTasks = taskDao.getTasksDueBy(endOfToday, userId)
         for (task in dueTasks) {
-            val userCrop = userCropDao.getUserCrop(task.userCropId)
-            val cropName = userCrop?.displayName ?: "your crop"
+            val userCrop = userCropDao.getUserCrop(task.userCropId) ?: continue
+            if (userCrop.userId != userId) continue
+
             notificationHelper.showTaskReminder(
                 notificationId = task.id.hashCode(),
                 title = "Task due: ${task.taskName}",
-                message = "For $cropName. Tap to view details."
+                message = "For ${userCrop.displayName}. Tap to view details."
             )
         }
     }
 
-    private suspend fun notifySingleTask(taskId: String) {
-        // 1. Fetch task safely (this method must exist in ScheduledTaskDao)
-        val task = taskDao.getTaskById(taskId) ?: return
-
-        // 2. Check if already completed/deleted
+    private suspend fun notifySingleTask(taskId: String, userId: String) {
+        val task = taskDao.getTaskByIdForUser(taskId, userId) ?: return
         if (task.isCompleted || task.isDeleted) return
 
-        // 3. Fetch crop name safely
-        val userCrop = userCropDao.getUserCrop(task.userCropId)
-        val cropName = userCrop?.displayName ?: "your crop"
+        val userCrop = userCropDao.getUserCrop(task.userCropId) ?: return
+        if (userCrop.userId != userId) return
 
-        // 4. Show notification
         notificationHelper.showTaskReminder(
             notificationId = task.id.hashCode(),
             title = "Task due: ${task.taskName}",
-            message = "For $cropName. Tap to view details."
+            message = "For ${userCrop.displayName}. Tap to view details."
         )
     }
 

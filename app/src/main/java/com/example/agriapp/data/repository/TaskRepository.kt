@@ -5,6 +5,7 @@ import com.example.agriapp.core.util.UserSession
 import com.example.agriapp.core.util.UuidProvider
 import com.example.agriapp.data.local.AgriDatabase
 import com.example.agriapp.data.local.dao.ScheduledTaskDao
+import com.example.agriapp.data.local.dao.UserCropDao
 import com.example.agriapp.data.local.entity.ScheduledTaskEntity
 import com.example.agriapp.data.local.entity.SyncStatus
 import com.example.agriapp.data.sync.OutboxWriter
@@ -16,6 +17,7 @@ import javax.inject.Singleton
 @Singleton
 class TaskRepository @Inject constructor(
     private val taskDao: ScheduledTaskDao,
+    private val userCropDao: UserCropDao,
     private val outboxWriter: OutboxWriter,
     private val userSession: UserSession,
     private val database: AgriDatabase,
@@ -23,22 +25,16 @@ class TaskRepository @Inject constructor(
 ) {
 
     fun getTasksForCrop(userCropId: String): Flow<List<ScheduledTaskEntity>> =
-        taskDao.getTasksForCrop(userCropId)
+        taskDao.getTasksForCrop(userCropId, userSession.currentUserId())
 
-    // UPDATED: Removed userSession filter so all tasks show up
     fun getUpcomingTasks(): Flow<List<ScheduledTaskEntity>> =
-        taskRepoTasks()
+        taskDao.getUpcomingTasks(userSession.currentUserId())
 
-    private fun taskRepoTasks(): Flow<List<ScheduledTaskEntity>> =
-        taskDao.getUpcomingTasks()
-
-    // UPDATED: Removed userSession filter
     fun getTasksDueToday(startOfDay: Long, endOfDay: Long): Flow<List<ScheduledTaskEntity>> =
-        taskDao.getTasksDueToday(startOfDay, endOfDay)
+        taskDao.getTasksDueToday(startOfDay, endOfDay, userSession.currentUserId())
 
-    // UPDATED: Removed userSession filter
     suspend fun getTasksDueBy(endOfDay: Long): List<ScheduledTaskEntity> =
-        taskDao.getTasksDueBy(endOfDay)
+        taskDao.getTasksDueBy(endOfDay, userSession.currentUserId())
 
     suspend fun scheduleTask(
         userCropId: String,
@@ -46,6 +42,13 @@ class TaskRepository @Inject constructor(
         description: String?,
         dueDate: Long
     ): ScheduledTaskEntity {
+        val userId = userSession.currentUserId()
+        val crop = userCropDao.getUserCrop(userCropId)
+            ?: error("The selected crop does not exist or has been deleted.")
+        require(crop.userId == userId) {
+            "You cannot schedule a task for another user's crop."
+        }
+
         val now = System.currentTimeMillis()
         val entity = ScheduledTaskEntity(
             id = UuidProvider.newId(),
@@ -70,7 +73,8 @@ class TaskRepository @Inject constructor(
     }
 
     suspend fun completeTask(id: String) {
-        val existing = taskDao.getTaskById(id) ?: return
+        val userId = userSession.currentUserId()
+        val existing = taskDao.getTaskByIdForUser(id, userId) ?: return
         val now = System.currentTimeMillis()
         val completed = existing.copy(
             isCompleted = true,
@@ -86,6 +90,12 @@ class TaskRepository @Inject constructor(
     }
 
     suspend fun updateTask(entity: ScheduledTaskEntity) {
+        val userId = userSession.currentUserId()
+        val existing = taskDao.getTaskByIdForUser(entity.id, userId) ?: return
+        require(existing.userCropId == entity.userCropId) {
+            "A task cannot be moved to a crop that does not belong to this task."
+        }
+
         val updated = entity.copy(
             updatedAt = System.currentTimeMillis(),
             syncStatus = SyncStatus.PENDING.name
@@ -98,7 +108,8 @@ class TaskRepository @Inject constructor(
     }
 
     suspend fun deleteTask(id: String) {
-        val existing = taskDao.getTaskById(id) ?: return
+        val userId = userSession.currentUserId()
+        val existing = taskDao.getTaskByIdForUser(id, userId) ?: return
         val now = System.currentTimeMillis()
         val tombstone = existing.copy(
             isDeleted = true,

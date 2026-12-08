@@ -111,7 +111,7 @@ class AuthViewModel @Inject constructor(
 
                 val isAuthenticated = userSession.currentUserId() != UserSession.LOCAL_USER_ID
                 if (isAuthenticated) {
-                    authRepo.updateAuthenticatedLocation(lat, lon)
+                    authRepo.updateAuthenticatedLocation(address, lat, lon)
                         .getOrElse { throw it }
 
                     userSession.updateAuthenticatedLocation(

@@ -114,6 +114,17 @@ fun AgriNavHost(
                 },
                 onAddCrop = { navController.navigate(Routes.AddEditCrop.createRoute()) },
                 onOpenWeather = { navController.navigate(Routes.Weather.route) },
+                onOpenCrops = { navController.navigate(Routes.Crops.route) },
+                onOpenTasks = { navController.navigate(Routes.Tasks.route) },
+                onAddTask = { navController.navigate(Routes.AddEditTask.createRoute()) },
+                onOpenPrices = { navController.navigate(Routes.Prices.route) },
+                onOpenReports = { navController.navigate(Routes.Reports.route) },
+                onLogCost = { userCropId ->
+                    navController.navigate(Routes.LogCost.createRoute(userCropId))
+                },
+                onLogSale = { userCropId ->
+                    navController.navigate(Routes.LogSale.createRoute(userCropId))
+                },
                 onOpenDrawer = onOpenDrawer
             )
         }

@@ -12,7 +12,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -35,13 +38,36 @@ class CropViewModel @Inject constructor(
     private val userSession: UserSession // <-- Injected to trigger updates if user changes
 ) : ViewModel() {
 
+    val syncState: StateFlow<UserSession.SyncStatus> = userSession.syncState
+
+    private val _isLoading = MutableStateFlow(true)
+    val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
+
+    private val _listError = MutableStateFlow<String?>(null)
+    val listError: StateFlow<String?> = _listError.asStateFlow()
+
     // Use flatMapLatest to re-query if the User ID changes (e.g., guest logs in)
     val allUserCrops: StateFlow<List<UserCropEntity>> = userSession.userId
-        .flatMapLatest { _ -> userCropRepo.getUserCrops() }
+        .flatMapLatest { _ ->
+            userCropRepo.getUserCrops()
+                .onEach {
+                    _isLoading.value = false
+                    _listError.value = null
+                }
+                .catch { throwable ->
+                    _isLoading.value = false
+                    _listError.value = throwable.message ?: "Unable to load your crops."
+                    emit(emptyList())
+                }
+        }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val masterCrops: StateFlow<List<CropEntity>> = cropRepo.getAllCrops()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val masterCropsById: StateFlow<Map<String, CropEntity>> = masterCrops
+        .map { crops -> crops.associateBy { it.id } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     private val _formState = MutableStateFlow(CropFormState())
     val formState: StateFlow<CropFormState> = _formState.asStateFlow()
@@ -159,7 +185,15 @@ class CropViewModel @Inject constructor(
 
     fun deleteUserCrop(id: String) {
         viewModelScope.launch {
-            userCropRepo.deleteUserCrop(id)
+            try {
+                userCropRepo.deleteUserCrop(id)
+            } catch (t: Throwable) {
+                _listError.value = t.message ?: "Failed to delete crop."
+            }
         }
+    }
+
+    fun clearListError() {
+        _listError.value = null
     }
 }

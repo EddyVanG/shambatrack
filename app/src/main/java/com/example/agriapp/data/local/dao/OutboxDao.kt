@@ -24,6 +24,9 @@ interface OutboxDao {
     @Query("SELECT COUNT(*) FROM outbox")
     fun countFlow(): Flow<Int>
 
+    @Query("SELECT COUNT(*) FROM outbox")
+    suspend fun countAll(): Int
+
     @Query("SELECT COUNT(*) FROM outbox WHERE retryCount < :maxRetries")
     suspend fun countPending(maxRetries: Int): Int
 

@@ -86,8 +86,6 @@ fun AdminDashboardScreen(
                 Text("Refresh Analytics")
             }
 
-            HorizontalDivider()
-
             // Upload Price Section
             Text("Upload Market Price", style = MaterialTheme.typography.titleLarge)
             AppCard {

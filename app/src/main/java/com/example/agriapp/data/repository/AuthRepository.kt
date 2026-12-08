@@ -55,15 +55,19 @@ class AuthRepository @Inject constructor(
 
         val isAdmin = profile?.role.equals("admin", ignoreCase = true)
 
-        // Older profiles may only have the region column populated. Do not
-        // replace that county value with a guessed location such as Nairobi.
-        val fullAddress = listOfNotNull(
+        // A custom farm location saved from Location Setup takes precedence.
+        // The schema's legacy default "Nairobi" should not hide a more specific
+        // county/constituency/ward address on older profiles.
+        val savedRegion = profile?.region?.takeIf {
+            it.isNotBlank() && !it.equals("Nairobi", ignoreCase = true)
+        }
+        val structuredAddress = listOfNotNull(
             profile?.ward?.takeIf { it.isNotBlank() },
             profile?.constituency?.takeIf { it.isNotBlank() },
             profile?.county?.takeIf { it.isNotBlank() }
-        ).joinToString(", ").ifBlank {
-            profile?.region?.takeIf { it.isNotBlank() } ?: "Unknown"
-        }
+        ).joinToString(", ")
+        val fullAddress = savedRegion
+            ?: structuredAddress.ifBlank { profile?.region?.takeIf { it.isNotBlank() } ?: "Unknown" }
 
         userSession.setUser(
             id = user.id,
@@ -80,30 +84,36 @@ class AuthRepository @Inject constructor(
     }
 
     /**
-     * Saves only the GPS coordinates. The existing region/county fields are
-     * deliberately left unchanged.
+     * Persists the farm location in the authenticated profile.
+     * The user-provided address is stored in profiles.region; county,
+     * constituency and ward are not guessed or overwritten.
      */
-    suspend fun updateAuthenticatedLocation(lat: Double, lon: Double): Result<Unit> =
-        runCatching {
-            require(lat in -90.0..90.0) { "Invalid latitude." }
-            require(lon in -180.0..180.0) { "Invalid longitude." }
-            require(lat != 0.0 || lon != 0.0) { "Location coordinates are missing." }
+    suspend fun updateAuthenticatedLocation(
+        address: String,
+        lat: Double,
+        lon: Double
+    ): Result<Unit> = runCatching {
+        require(address.isNotBlank()) { "Enter a name for your farm location." }
+        require(lat in -90.0..90.0) { "Invalid latitude." }
+        require(lon in -180.0..180.0) { "Invalid longitude." }
+        require(lat != 0.0 || lon != 0.0) { "Location coordinates are missing." }
 
-            val user = supabase.auth.currentUserOrNull()
-                ?: error("Your session has expired. Please sign in again.")
+        val user = supabase.auth.currentUserOrNull()
+            ?: error("Your session has expired. Please sign in again.")
 
-            supabase.from("profiles").update(
-                {
-                    set("latitude", lat)
-                    set("longitude", lon)
-                }
-            ) {
-                filter {
-                    eq("id", user.id)
-                }
+        supabase.from("profiles").update(
+            {
+                set("region", address.trim())
+                set("latitude", lat)
+                set("longitude", lon)
             }
-            Unit
+        ) {
+            filter {
+                eq("id", user.id)
+            }
         }
+        Unit
+    }
 
     suspend fun signUp(
         email: String,
