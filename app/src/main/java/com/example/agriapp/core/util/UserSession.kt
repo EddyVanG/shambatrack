@@ -15,6 +15,12 @@ import javax.inject.Singleton
 
 val Context.dataStore by preferencesDataStore(name = "user_prefs")
 
+enum class AppTheme {
+    LIGHT,
+    DARK,
+    SYSTEM
+}
+
 data class RegionData(
     val name: String,
     val lat: Double,
@@ -59,8 +65,18 @@ class UserSession @Inject constructor(
     private val _region = MutableStateFlow(RegionData("Unknown", 0.0, 0.0))
     val region: StateFlow<RegionData> = _region.asStateFlow()
 
+    private val _themePreference = MutableStateFlow(AppTheme.SYSTEM)
+    val themePreference: StateFlow<AppTheme> = _themePreference.asStateFlow()
+
     private val _accessibilitySettings = MutableStateFlow(AccessibilitySettings())
     val accessibilitySettings: StateFlow<AccessibilitySettings> = _accessibilitySettings.asStateFlow()
+
+    suspend fun updateTheme(theme: AppTheme) {
+        _themePreference.value = theme
+        context.dataStore.edit { prefs ->
+            prefs[APP_THEME] = theme.name
+        }
+    }
 
     suspend fun updateAccessibility(
         largeText: Boolean? = null,
@@ -136,8 +152,6 @@ class UserSession @Inject constructor(
         }
 
         context.dataStore.edit { prefs ->
-            // Keep the existing profile identity and email. Only replace the
-            // local location values; the county/region profile field is untouched.
             prefs[USER_ADDRESS] = address
             prefs[USER_LAT] = lat.toString()
             prefs[USER_LON] = lon.toString()
@@ -154,6 +168,14 @@ class UserSession @Inject constructor(
             highContrastEnabled = prefs[A11Y_HIGH_CONTRAST] ?: false,
             hapticFeedbackEnabled = prefs[A11Y_HAPTIC_FEEDBACK] ?: true
         )
+
+        val savedThemeName = prefs[APP_THEME]
+        _themePreference.value = try {
+            if (!savedThemeName.isNullOrBlank()) AppTheme.valueOf(savedThemeName) else AppTheme.SYSTEM
+        } catch (e: Exception) {
+            AppTheme.SYSTEM
+        }
+
         val savedId = prefs[USER_ID]
 
         if (!savedId.isNullOrBlank()) {
@@ -235,6 +257,7 @@ class UserSession @Inject constructor(
         private val GUEST_LOCATION = stringPreferencesKey("guest_location")
         private val GUEST_LAT = stringPreferencesKey("guest_lat")
         private val GUEST_LON = stringPreferencesKey("guest_lon")
+        private val APP_THEME = stringPreferencesKey("app_theme")
         private val A11Y_LARGE_TEXT = booleanPreferencesKey("a11y_large_text")
         private val A11Y_HIGH_CONTRAST = booleanPreferencesKey("a11y_high_contrast")
         private val A11Y_HAPTIC_FEEDBACK = booleanPreferencesKey("a11y_haptic_feedback")

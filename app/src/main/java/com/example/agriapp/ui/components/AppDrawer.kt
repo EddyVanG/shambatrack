@@ -2,7 +2,6 @@ package com.example.agriapp.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -40,6 +39,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -67,7 +68,7 @@ fun AppDrawer(
     val email by viewModel.email.collectAsStateWithLifecycle()
 
     ModalDrawerSheet(
-        modifier = Modifier.width(320.dp),
+        modifier = Modifier.width(310.dp),
         drawerContainerColor = MaterialTheme.colorScheme.surface
     ) {
         Column(
@@ -75,13 +76,13 @@ fun AppDrawer(
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
         ) {
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(20.dp))
 
             // --- Header (User Profile) ---
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                    .padding(horizontal = 18.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
@@ -98,10 +99,10 @@ fun AppDrawer(
                         modifier = Modifier.size(28.dp)
                     )
                 }
-                Spacer(Modifier.width(16.dp))
+                Spacer(Modifier.width(14.dp))
                 Column {
                     Text(
-                        text = "AgriApp",
+                        text = "ShambaTrack",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary
@@ -129,11 +130,11 @@ fun AppDrawer(
             }
 
             Spacer(Modifier.height(12.dp))
-            HorizontalDivider()
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
             Spacer(Modifier.height(8.dp))
 
             // --- Section 1: Main Navigation ---
-            DrawerSectionTitle("Overview")
+            DrawerSectionTitle("OVERVIEW")
 
             DrawerItem(
                 label = "Home",
@@ -157,11 +158,11 @@ fun AppDrawer(
             )
 
             Spacer(Modifier.height(8.dp))
-            HorizontalDivider()
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
             Spacer(Modifier.height(8.dp))
 
             // --- Section 2: Farm Tools & Insights ---
-            DrawerSectionTitle("Tools & Market")
+            DrawerSectionTitle("TOOLS & MARKET")
 
             DrawerItem(
                 label = "Weather Forecast",
@@ -185,11 +186,11 @@ fun AppDrawer(
             )
 
             Spacer(Modifier.height(8.dp))
-            HorizontalDivider()
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
             Spacer(Modifier.height(8.dp))
 
             // --- Section 3: App & Accessibility ---
-            DrawerSectionTitle("Preferences")
+            DrawerSectionTitle("PREFERENCES")
 
             DrawerItem(
                 label = "Settings",
@@ -208,10 +209,10 @@ fun AppDrawer(
             // --- Section 4: Admin Dashboard (Conditional) ---
             if (isAdmin) {
                 Spacer(Modifier.height(8.dp))
-                HorizontalDivider()
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                 Spacer(Modifier.height(8.dp))
 
-                DrawerSectionTitle("Administration")
+                DrawerSectionTitle("ADMINISTRATION")
 
                 DrawerItem(
                     label = "Admin Dashboard",
@@ -223,7 +224,7 @@ fun AppDrawer(
             }
 
             Spacer(Modifier.height(16.dp))
-            HorizontalDivider()
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
             // --- Section 5: Account Actions ---
             Row(
@@ -265,17 +266,17 @@ private fun DrawerSectionTitle(title: String) {
 @Composable
 private fun DrawerItem(
     label: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     isSelected: Boolean,
     onClick: () -> Unit,
-    tintColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurfaceVariant
+    tintColor: Color = MaterialTheme.colorScheme.onSurfaceVariant
 ) {
     NavigationDrawerItem(
         label = {
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelLarge,
-                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
             )
         },
         icon = {
@@ -290,8 +291,9 @@ private fun DrawerItem(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 2.dp),
+        shape = MaterialTheme.shapes.small,
         colors = NavigationDrawerItemDefaults.colors(
-            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
+            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
             selectedIconColor = MaterialTheme.colorScheme.primary,
             selectedTextColor = MaterialTheme.colorScheme.onPrimaryContainer
         )

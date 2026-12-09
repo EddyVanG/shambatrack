@@ -5,9 +5,11 @@ import androidx.compose.material3.Shapes
 import androidx.compose.ui.unit.dp
 
 /**
- * Custom Material 3 shapes for ShambaTrack:
- * - 18-24dp rounded corners for dashboard cards (medium / large)
- * - 12dp rounded corners for chips, fields, and badges (small)
+ * Standardized Material 3 shapes for ShambaTrack:
+ * - 22-24dp rounded corners for hero cards & summary cards (extraLarge / large)
+ * - 16-18dp rounded corners for standard dashboard tiles, directory items (medium)
+ * - 12-14dp rounded corners for input fields, buttons, and dialogs (small)
+ * - 8-10dp rounded corners for chips, badges, and tag indicators (extraSmall)
  */
 val Shapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),

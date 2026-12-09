@@ -17,12 +17,15 @@ import androidx.compose.material.icons.filled.Contrast
 import androidx.compose.material.icons.filled.FormatSize
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Vibration
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -36,7 +39,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.agriapp.ui.components.AppCard
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -48,9 +50,10 @@ fun AccessibilityScreen(
     val haptic = LocalHapticFeedback.current
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text("Accessibility") },
+                title = { Text("Accessibility Options", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -77,7 +80,7 @@ fun AccessibilityScreen(
             AccessibilityToggleCard(
                 icon = Icons.Default.FormatSize,
                 title = "Large Text Mode",
-                subtitle = "Increase font sizes for improved readability in outdoor sunlight",
+                subtitle = "Increase font sizes for improved outdoor sunlight readability",
                 checked = settings.largeTextEnabled,
                 onCheckedChange = { enabled ->
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -88,7 +91,7 @@ fun AccessibilityScreen(
             AccessibilityToggleCard(
                 icon = Icons.Default.Contrast,
                 title = "High Contrast Theme",
-                subtitle = "Enhance visual separation between buttons and backgrounds",
+                subtitle = "Enhance visual contrast between buttons, text, and card backgrounds",
                 checked = settings.highContrastEnabled,
                 onCheckedChange = { enabled ->
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -108,7 +111,7 @@ fun AccessibilityScreen(
             AccessibilityToggleCard(
                 icon = Icons.Default.Vibration,
                 title = "Haptic Vibration",
-                subtitle = "Provide tactile feedback when tapping buttons and logging records",
+                subtitle = "Provide tactile vibration feedback when tapping buttons and saving entries",
                 checked = settings.hapticFeedbackEnabled,
                 onCheckedChange = { enabled ->
                     if (enabled) {
@@ -121,7 +124,7 @@ fun AccessibilityScreen(
             AccessibilityInfoCard(
                 icon = Icons.Default.TouchApp,
                 title = "Optimized Touch Targets",
-                subtitle = "All buttons and interactive targets maintain a minimum size of 48dp to ensure effortless touch interaction."
+                subtitle = "All buttons, chips, and interactive elements maintain a minimum target size of 48dp to ensure easy interaction."
             )
         }
     }
@@ -135,9 +138,16 @@ private fun AccessibilityToggleCard(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
-    AppCard {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -155,7 +165,7 @@ private fun AccessibilityToggleCard(
                     Text(
                         text = title,
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.Bold
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
@@ -168,7 +178,11 @@ private fun AccessibilityToggleCard(
             Spacer(Modifier.width(8.dp))
             Switch(
                 checked = checked,
-                onCheckedChange = onCheckedChange
+                onCheckedChange = onCheckedChange,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                    checkedTrackColor = MaterialTheme.colorScheme.primary
+                )
             )
         }
     }
@@ -180,9 +194,16 @@ private fun AccessibilityInfoCard(
     title: String,
     subtitle: String
 ) {
-    AppCard {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
@@ -195,7 +216,7 @@ private fun AccessibilityInfoCard(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.Bold
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(

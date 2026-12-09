@@ -13,7 +13,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.Grass
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -26,6 +29,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -38,12 +42,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.agriapp.core.extensions.toDisplayDate
-import com.example.agriapp.ui.components.AppCard
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -63,9 +67,16 @@ fun AddEditCropScreen(
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text(if (form.isEditing) "Edit Crop" else "Add Crop") },
+                title = {
+                    Text(
+                        text = if (form.isEditing) "Edit Crop Plot" else "Add New Crop Plot",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = onDone) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -82,32 +93,54 @@ fun AddEditCropScreen(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // ---- Crop dropdown ----
-            AppCard {
-                Column {
-                    Text("Select crop", style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.height(8.dp))
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.medium,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Text(
+                        text = "Crop Information",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
 
+                    // Crop dropdown
                     ExposedDropdownMenuBox(
                         expanded = dropdownExpanded,
                         onExpandedChange = { dropdownExpanded = !dropdownExpanded }
                     ) {
+                        val selectedName = masterCrops
+                            .find { it.id == form.selectedCropId }
+                            ?.name
+                            ?: "Choose a crop"
+
                         OutlinedTextField(
-                            value = masterCrops
-                                .find { it.id == form.selectedCropId }
-                                ?.name
-                                ?: "Choose a crop",
+                            value = selectedName,
                             onValueChange = {},
                             readOnly = true,
-                            label = { Text("Crop") },
+                            label = { Text("Crop Type") },
+                            leadingIcon = {
+                                Icon(Icons.Default.Grass, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            },
                             trailingIcon = {
-                                ExposedDropdownMenuDefaults.TrailingIcon(
-                                    expanded = dropdownExpanded
-                                )
+                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = dropdownExpanded)
                             },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                                .menuAnchor(MenuAnchorType.PrimaryNotEditable),
+                            shape = MaterialTheme.shapes.small,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
+                            )
                         )
                         ExposedDropdownMenu(
                             expanded = dropdownExpanded,
@@ -115,7 +148,7 @@ fun AddEditCropScreen(
                         ) {
                             masterCrops.forEach { crop ->
                                 DropdownMenuItem(
-                                    text = { Text(crop.name) },
+                                    text = { Text(crop.name, fontWeight = FontWeight.Medium) },
                                     onClick = {
                                         viewModel.onCropSelected(crop.id)
                                         dropdownExpanded = false
@@ -124,81 +157,90 @@ fun AddEditCropScreen(
                             }
                         }
                     }
-                }
-            }
 
-            // ---- Name ----
-            AppCard {
-                OutlinedTextField(
-                    value = form.displayName,
-                    onValueChange = viewModel::onNameChanged,
-                    label = { Text("Plot name") },
-                    placeholder = { Text("e.g., Tomatoes Plot A") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(
-                        capitalization = KeyboardCapitalization.Words
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
+                    // Plot name
+                    OutlinedTextField(
+                        value = form.displayName,
+                        onValueChange = viewModel::onNameChanged,
+                        label = { Text("Plot Name / Field Name") },
+                        placeholder = { Text("e.g., Greenhouse Tomatoes Block A") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.small,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = MaterialTheme.colorScheme.primary,
+                            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
+                        )
+                    )
 
-            // ---- Start date ----
-            AppCard {
-                Column {
-                    Text("Planting date", style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.height(8.dp))
+                    // Start Date
                     OutlinedTextField(
                         value = form.startDate.toDisplayDate(),
                         onValueChange = {},
                         readOnly = true,
+                        label = { Text("Planting Date") },
                         trailingIcon = {
                             IconButton(onClick = { showDatePicker = true }) {
-                                Icon(
-                                    Icons.Default.CalendarToday,
-                                    contentDescription = "Pick date"
-                                )
+                                Icon(Icons.Default.CalendarToday, contentDescription = "Pick date", tint = MaterialTheme.colorScheme.primary)
                             }
                         },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.small,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = MaterialTheme.colorScheme.primary,
+                            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
+                        )
                     )
-                }
-            }
 
-            // ---- Notes ----
-            AppCard {
-                OutlinedTextField(
-                    value = form.notes,
-                    onValueChange = viewModel::onNotesChanged,
-                    label = { Text("Notes (optional)") },
-                    minLines = 2,
-                    maxLines = 4,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-
-            if (form.error != null) {
-                Text(
-                    text = form.error ?: "",
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            }
-
-            Button(
-                onClick = { viewModel.save(onSuccess = { onDone() }) },
-                enabled = !form.isSaving,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp)
-            ) {
-                if (form.isSaving) {
-                    CircularProgressIndicator(
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        strokeWidth = 2.dp,
-                        modifier = Modifier.height(20.dp)
+                    // Notes
+                    OutlinedTextField(
+                        value = form.notes,
+                        onValueChange = viewModel::onNotesChanged,
+                        label = { Text("Field Notes (Optional)") },
+                        placeholder = { Text("e.g. Drip irrigation, organic compost applied") },
+                        minLines = 2,
+                        maxLines = 4,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.small,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = MaterialTheme.colorScheme.primary,
+                            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
+                        )
                     )
-                } else {
-                    Text(if (form.isEditing) "Update" else "Save Crop")
+
+                    if (form.error != null) {
+                        Text(
+                            text = form.error ?: "",
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+
+                    Spacer(Modifier.height(8.dp))
+
+                    Button(
+                        onClick = { viewModel.save(onSuccess = { onDone() }) },
+                        enabled = !form.isSaving,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp),
+                        shape = MaterialTheme.shapes.small
+                    ) {
+                        if (form.isSaving) {
+                            CircularProgressIndicator(
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.height(20.dp)
+                            )
+                        } else {
+                            Text(
+                                text = if (form.isEditing) "Update Crop Plot" else "Save Crop Plot",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
                 }
             }
 
@@ -216,7 +258,7 @@ fun AddEditCropScreen(
                 TextButton(onClick = {
                     datePickerState.selectedDateMillis?.let(viewModel::onDateChanged)
                     showDatePicker = false
-                }) { Text("OK") }
+                }) { Text("OK", fontWeight = FontWeight.Bold) }
             },
             dismissButton = {
                 TextButton(onClick = { showDatePicker = false }) { Text("Cancel") }

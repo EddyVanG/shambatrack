@@ -365,7 +365,7 @@ private fun QuickActionCropPickerSheet(
             verticalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
-            items(crops, key = { it.id }) { crop ->
+            items(items = crops, key = { crop -> crop.id }) { crop ->
                 val cropType = masterCropsById[crop.cropId]?.name
                     ?: CropConstants.displayName(crop.cropId)
                 Surface(

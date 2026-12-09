@@ -1,5 +1,6 @@
 package com.example.agriapp.ui.screens.reports
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -13,8 +14,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Menu // <-- REPLACED ArrowBack WITH Menu
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -34,7 +37,6 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.agriapp.core.constants.CropConstants
 import com.example.agriapp.core.extensions.toKes
-import com.example.agriapp.ui.components.AppCard
 import com.example.agriapp.ui.components.BarChart
 import com.example.agriapp.ui.components.EmptyState
 
@@ -43,7 +45,7 @@ import com.example.agriapp.ui.components.EmptyState
 fun ReportsScreen(
     onBack: () -> Unit,
     onOpenCropReport: (String) -> Unit,
-    onOpenDrawer: () -> Unit, // <-- ADDED
+    onOpenDrawer: () -> Unit,
     viewModel: ReportViewModel = hiltViewModel()
 ) {
     val totals by viewModel.farmTotals.collectAsStateWithLifecycle()
@@ -53,14 +55,15 @@ fun ReportsScreen(
 
     LaunchedEffect(pdfState) {
         if (pdfState?.isError == true) {
-            // error stays until next attempt; message shown on screen
+            // error stays until next attempt
         }
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text("Reports") },
+                title = { Text("Financial Reports", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onOpenDrawer) {
                         Icon(Icons.Default.Menu, contentDescription = "Menu")
@@ -71,72 +74,86 @@ fun ReportsScreen(
     ) { padding ->
         if (crops.isEmpty()) {
             EmptyState(
-                modifier = Modifier.fillMaxSize().padding(padding),
-                title = "No data yet",
-                message = "Add a crop and log costs + sales to see reports."
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding),
+                title = "No financial data yet",
+                message = "Add a crop plot and log costs + sales to generate performance reports."
             )
             return@Scaffold
         }
 
         LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding),
             contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // ---- Farm totals ----
+            // Farm Totals Summary Card
             item {
-                AppCard {
-                    Column {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.medium,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                ) {
+                    Column(modifier = Modifier.padding(18.dp)) {
                         Text(
-                            "Farm Summary",
+                            text = "Farm Financial Summary",
                             style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary
                         )
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(14.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Totals("Total Costs", totals.totalCost, false)
-                            Totals("Total Revenue", totals.totalRevenue, true)
+                            Totals("Total Expenses", totals.totalCost, isRevenue = false)
+                            Totals("Total Revenue", totals.totalRevenue, isRevenue = true)
                         }
-                        Spacer(Modifier.height(12.dp))
-                        HorizontalDivider()
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(14.dp))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                        Spacer(Modifier.height(14.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                "Net Profit",
+                                text = "Net Farm Profit",
                                 style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.Bold
                             )
                             Text(
-                                totals.netProfit.toKes(),
+                                text = totals.netProfit.toKes(),
                                 style = MaterialTheme.typography.headlineSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = if (totals.netProfit >= 0)
-                                    MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.error
+                                color = if (totals.netProfit >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
                             )
                         }
                     }
                 }
             }
 
-            // ---- Profit comparison chart ----
+            // Profit Comparison Bar Chart
             if (comparison.isNotEmpty()) {
                 item {
-                    AppCard {
-                        Column {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.medium,
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                    ) {
+                        Column(modifier = Modifier.padding(18.dp)) {
                             Text(
-                                "Profit by Crop (KES)",
+                                text = "Net Profit Comparison by Crop (KES)",
                                 style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary
                             )
-                            Spacer(Modifier.height(12.dp))
+                            Spacer(Modifier.height(14.dp))
                             BarChart(
                                 data = comparison.map {
                                     val name = it.displayName.take(8)
@@ -148,43 +165,59 @@ fun ReportsScreen(
                 }
             }
 
-            // ---- Per-crop list ----
+            // Per-Crop Reports Section
             item {
                 Text(
-                    "Per-Crop Reports",
+                    text = "Per-Crop Breakdown",
                     style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(top = 8.dp)
                 )
             }
 
             items(crops) { crop ->
                 val profit = comparison.find { it.userCropId == crop.id }
-                AppCard(modifier = Modifier.clickable { onOpenCropReport(crop.id) }) {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onOpenCropReport(crop.id) },
+                    shape = MaterialTheme.shapes.medium,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(crop.displayName, style = MaterialTheme.typography.titleMedium)
                             Text(
-                                CropConstants.displayName(crop.cropId),
-                                style = MaterialTheme.typography.labelMedium,
+                                text = crop.displayName,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = CropConstants.displayName(crop.cropId),
+                                style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             profit?.let {
-                                Spacer(Modifier.height(4.dp))
+                                Spacer(Modifier.height(6.dp))
                                 Text(
-                                    "Net: ${it.netProfit.toKes()}",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = if (it.netProfit >= 0)
-                                        MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.error
+                                    text = "Net Profit: ${it.netProfit.toKes()}",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (it.netProfit >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
                                 )
                             }
                         }
                         IconButton(onClick = { viewModel.exportCropPdf(crop.id) }) {
                             Icon(
-                                Icons.Default.PictureAsPdf,
+                                imageVector = Icons.Default.PictureAsPdf,
                                 contentDescription = "Export PDF",
                                 tint = MaterialTheme.colorScheme.primary
                             )
@@ -193,14 +226,13 @@ fun ReportsScreen(
                 }
             }
 
-            // ---- PDF status ----
             pdfState?.let { msg ->
                 item {
                     Text(
                         text = msg.text,
-                        color = if (msg.isError) MaterialTheme.colorScheme.error
-                        else MaterialTheme.colorScheme.primary,
-                        style = MaterialTheme.typography.bodyMedium
+                        color = if (msg.isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
             }
@@ -214,16 +246,16 @@ fun ReportsScreen(
 private fun Totals(label: String, amount: Double, isRevenue: Boolean) {
     Column {
         Text(
-            label,
+            text = label,
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(4.dp))
         Text(
-            amount.toKes(),
+            text = amount.toKes(),
             style = MaterialTheme.typography.titleMedium,
-            color = if (isRevenue) MaterialTheme.colorScheme.primary
-            else MaterialTheme.colorScheme.onSurface
+            fontWeight = FontWeight.Bold,
+            color = if (isRevenue) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
         )
     }
 }

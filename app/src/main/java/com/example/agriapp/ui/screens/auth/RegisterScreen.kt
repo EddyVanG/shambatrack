@@ -15,12 +15,16 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -52,12 +56,10 @@ fun RegisterScreen(
     var isLocating by remember { mutableStateOf(false) }
     var gpsError by remember { mutableStateOf<String?>(null) }
 
-    // Cascading Dropdown states
     var countyExpanded by remember { mutableStateOf(false) }
     var constituencyExpanded by remember { mutableStateOf(false) }
     var wardExpanded by remember { mutableStateOf(false) }
 
-    // Find available options based on current selection
     val selectedCounty = KenyaLocationData.counties.find { it.name == state.county }
     val availableConstituencies = selectedCounty?.constituencies ?: emptyList()
     val selectedConstituency = availableConstituencies.find { it.name == state.constituency }
@@ -146,34 +148,93 @@ fun RegisterScreen(
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text("Create Account") },
+                title = { Text("Create Farmer Account", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
                 }
             )
         }
     ) { padding ->
         Column(
-            modifier = Modifier.fillMaxSize().padding(padding).padding(24.dp).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .padding(20.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(Modifier.height(16.dp))
-
-            OutlinedTextField(value = state.displayName, onValueChange = viewModel::onRegisterNameChanged, label = { Text("Your name") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(value = state.email, onValueChange = viewModel::onRegisterEmailChanged, label = { Text("Email") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(value = state.password, onValueChange = viewModel::onRegisterPasswordChanged, label = { Text("Password") }, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(value = state.confirmPassword, onValueChange = viewModel::onRegisterConfirmChanged, label = { Text("Confirm Password") }, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
-
-            // --- HIERARCHICAL LOCATION SECTION ---
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                shape = MaterialTheme.shapes.medium,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
             ) {
-                Column(modifier = Modifier.padding(12.dp)) {
-                    Text("Your Location", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text("Personal Details", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+
+                    OutlinedTextField(
+                        value = state.displayName,
+                        onValueChange = viewModel::onRegisterNameChanged,
+                        label = { Text("Your Full Name") },
+                        leadingIcon = { Icon(Icons.Default.Person, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.small
+                    )
+
+                    OutlinedTextField(
+                        value = state.email,
+                        onValueChange = viewModel::onRegisterEmailChanged,
+                        label = { Text("Email Address") },
+                        leadingIcon = { Icon(Icons.Default.Email, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.small
+                    )
+
+                    OutlinedTextField(
+                        value = state.password,
+                        onValueChange = viewModel::onRegisterPasswordChanged,
+                        label = { Text("Password") },
+                        leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.small
+                    )
+
+                    OutlinedTextField(
+                        value = state.confirmPassword,
+                        onValueChange = viewModel::onRegisterConfirmChanged,
+                        label = { Text("Confirm Password") },
+                        leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.small
+                    )
+                }
+            }
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.medium,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text("Your Farm Location", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
 
                     if (isLocating) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -201,20 +262,18 @@ fun RegisterScreen(
                         }
                     }
 
-                    Spacer(Modifier.height(8.dp))
-
                     // 1. County Dropdown
                     ExposedDropdownMenuBox(expanded = countyExpanded, onExpandedChange = { countyExpanded = !countyExpanded }) {
                         OutlinedTextField(
                             value = state.county, onValueChange = {}, readOnly = true, label = { Text("County") },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = countyExpanded) },
-                            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
+                            shape = MaterialTheme.shapes.small
                         )
                         ExposedDropdownMenu(expanded = countyExpanded, onDismissRequest = { countyExpanded = false }) {
                             KenyaLocationData.counties.forEach { c ->
                                 DropdownMenuItem(text = { Text(c.name) }, onClick = {
                                     val coords = KenyaLocationData.getDefaultCoords(c.name)
-                                    // Reset lower levels when county changes
                                     viewModel.onRegisterLocationChanged(c.name, "", "", coords.first, coords.second)
                                     countyExpanded = false
                                 })
@@ -222,20 +281,18 @@ fun RegisterScreen(
                         }
                     }
 
-                    Spacer(Modifier.height(8.dp))
-
-                    // 2. Constituency Dropdown (Depends on County)
+                    // 2. Constituency Dropdown
                     ExposedDropdownMenuBox(expanded = constituencyExpanded, onExpandedChange = { if (availableConstituencies.isNotEmpty()) constituencyExpanded = !constituencyExpanded }) {
                         OutlinedTextField(
                             value = state.constituency, onValueChange = {}, readOnly = true, label = { Text("Constituency") },
                             enabled = availableConstituencies.isNotEmpty(),
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = constituencyExpanded) },
-                            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
+                            shape = MaterialTheme.shapes.small
                         )
                         ExposedDropdownMenu(expanded = constituencyExpanded, onDismissRequest = { constituencyExpanded = false }) {
                             availableConstituencies.forEach { con ->
                                 DropdownMenuItem(text = { Text(con.name) }, onClick = {
-                                    // Reset Ward when Constituency changes
                                     viewModel.onRegisterLocationChanged(state.county, con.name, "", state.latitude, state.longitude)
                                     constituencyExpanded = false
                                 })
@@ -243,15 +300,14 @@ fun RegisterScreen(
                         }
                     }
 
-                    Spacer(Modifier.height(8.dp))
-
-                    // 3. Ward Dropdown (Depends on Constituency)
+                    // 3. Ward Dropdown
                     ExposedDropdownMenuBox(expanded = wardExpanded, onExpandedChange = { if (availableWards.isNotEmpty()) wardExpanded = !wardExpanded }) {
                         OutlinedTextField(
                             value = state.ward, onValueChange = {}, readOnly = true, label = { Text("Ward / Estate") },
                             enabled = availableWards.isNotEmpty(),
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = wardExpanded) },
-                            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
+                            shape = MaterialTheme.shapes.small
                         )
                         ExposedDropdownMenu(expanded = wardExpanded, onDismissRequest = { wardExpanded = false }) {
                             availableWards.forEach { w ->
@@ -272,11 +328,19 @@ fun RegisterScreen(
             Button(
                 onClick = { viewModel.submitRegister(onRegisterSuccess) },
                 enabled = !state.isSubmitting && state.county.isNotBlank(),
-                modifier = Modifier.fillMaxWidth().height(52.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp),
+                shape = MaterialTheme.shapes.small
             ) {
-                if (state.isSubmitting) CircularProgressIndicator(color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp, modifier = Modifier.height(20.dp))
-                else Text("Create Account")
+                if (state.isSubmitting) {
+                    CircularProgressIndicator(color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
+                } else {
+                    Text("Create Account", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                }
             }
+
+            Spacer(Modifier.height(16.dp))
         }
     }
 }

@@ -6,15 +6,17 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Analytics
+import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.agriapp.ui.components.AppCard
 import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -28,14 +30,12 @@ fun AdminDashboardScreen(
     val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
 
-    // State for the form
     var selectedCropId by remember { mutableStateOf("") }
-    var selectedYear by remember { mutableStateOf(2026) }
-    var selectedMonth by remember { mutableStateOf(1) }
+    var selectedYear by remember { mutableIntStateOf(2026) }
+    var selectedMonth by remember { mutableIntStateOf(1) }
     var price by remember { mutableStateOf("") }
     var priceType by remember { mutableStateOf("HISTORICAL") }
 
-    // Dropdown expansion states
     var cropExpanded by remember { mutableStateOf(false) }
     var yearExpanded by remember { mutableStateOf(false) }
     var monthExpanded by remember { mutableStateOf(false) }
@@ -44,9 +44,10 @@ fun AdminDashboardScreen(
     val years = listOf(2024, 2025, 2026, 2027, 2028, 2029, 2030)
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text("Admin Dashboard") },
+                title = { Text("Admin Console", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -64,48 +65,96 @@ fun AdminDashboardScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // Analytics Section
-            Text("App Analytics", style = MaterialTheme.typography.titleLarge)
-            AppCard {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = "System Metrics",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.medium,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Analytics, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Application Usage Stats", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Total Users:")
-                        Text("${analytics.totalUsers}", style = MaterialTheme.typography.titleMedium)
+                        Text("Registered Farmers:")
+                        Text("${analytics.totalUsers}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Total Crops Planted:")
-                        Text("${analytics.totalCrops}", style = MaterialTheme.typography.titleMedium)
+                        Text("Total Crop Plots Planted:")
+                        Text("${analytics.totalCrops}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Active Crops:")
-                        Text("${analytics.activeCrops}", style = MaterialTheme.typography.titleMedium)
+                        Text("Active Plots Currently Growing:")
+                        Text("${analytics.activeCrops}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                     }
                 }
             }
 
-            Button(onClick = { viewModel.fetchAnalytics() }, modifier = Modifier.fillMaxWidth()) {
-                Text("Refresh Analytics")
+            Button(
+                onClick = { viewModel.fetchAnalytics() },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
+                shape = MaterialTheme.shapes.small
+            ) {
+                Text("Refresh Analytics", fontWeight = FontWeight.Bold)
             }
 
-            // Upload Price Section
-            Text("Upload Market Price", style = MaterialTheme.typography.titleLarge)
-            AppCard {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Spacer(Modifier.height(8.dp))
 
-                    // --- Crop Dropdown ---
+            // Upload Price Section
+            Text(
+                text = "Market Price Upload",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.medium,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Payments, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Commodity Rate Entry", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    }
+
+                    // Crop Dropdown
                     ExposedDropdownMenuBox(
                         expanded = cropExpanded,
                         onExpandedChange = { cropExpanded = !cropExpanded }
                     ) {
-                        val selectedCropName = masterCrops.find { it.id == selectedCropId }?.name ?: "Select Crop"
+                        val selectedCropName = masterCrops.find { it.id == selectedCropId }?.name ?: "Select Crop Commodity"
                         OutlinedTextField(
                             value = selectedCropName,
                             onValueChange = {},
                             readOnly = true,
-                            label = { Text("Crop") },
+                            label = { Text("Crop Commodity") },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = cropExpanded) },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                                .menuAnchor(MenuAnchorType.PrimaryNotEditable),
+                            shape = MaterialTheme.shapes.small,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
+                            )
                         )
                         ExposedDropdownMenu(
                             expanded = cropExpanded,
@@ -113,7 +162,7 @@ fun AdminDashboardScreen(
                         ) {
                             masterCrops.forEach { crop ->
                                 DropdownMenuItem(
-                                    text = { Text(crop.name) },
+                                    text = { Text(crop.name, fontWeight = FontWeight.Medium) },
                                     onClick = {
                                         selectedCropId = crop.id
                                         cropExpanded = false
@@ -123,9 +172,8 @@ fun AdminDashboardScreen(
                         }
                     }
 
-                    // --- Year & Month Dropdowns ---
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        // Year Dropdown
+                    // Year & Month Dropdowns
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         ExposedDropdownMenuBox(
                             expanded = yearExpanded,
                             onExpandedChange = { yearExpanded = !yearExpanded },
@@ -139,7 +187,12 @@ fun AdminDashboardScreen(
                                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = yearExpanded) },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                                    .menuAnchor(MenuAnchorType.PrimaryNotEditable),
+                                shape = MaterialTheme.shapes.small,
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = MaterialTheme.colorScheme.primary,
+                                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
+                                )
                             )
                             ExposedDropdownMenu(
                                 expanded = yearExpanded,
@@ -157,7 +210,6 @@ fun AdminDashboardScreen(
                             }
                         }
 
-                        // Month Dropdown
                         ExposedDropdownMenuBox(
                             expanded = monthExpanded,
                             onExpandedChange = { monthExpanded = !monthExpanded },
@@ -171,7 +223,12 @@ fun AdminDashboardScreen(
                                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = monthExpanded) },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                                    .menuAnchor(MenuAnchorType.PrimaryNotEditable),
+                                shape = MaterialTheme.shapes.small,
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = MaterialTheme.colorScheme.primary,
+                                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
+                                )
                             )
                             ExposedDropdownMenu(
                                 expanded = monthExpanded,
@@ -190,25 +247,31 @@ fun AdminDashboardScreen(
                         }
                     }
 
-                    // --- Price Input ---
+                    // Price Input
                     OutlinedTextField(
                         value = price,
                         onValueChange = { price = it },
-                        label = { Text("Price (KES/kg)") },
+                        label = { Text("Average Price (KES/kg)") },
+                        placeholder = { Text("e.g. 75") },
                         modifier = Modifier.fillMaxWidth(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        shape = MaterialTheme.shapes.small,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = MaterialTheme.colorScheme.primary,
+                            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
+                        )
                     )
 
-                    // --- Price Type ---
+                    // Price Type Radio Group
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         RadioButton(selected = priceType == "HISTORICAL", onClick = { priceType = "HISTORICAL" })
-                        Text("Historical")
+                        Text("Historical Actual", style = MaterialTheme.typography.bodyMedium)
                         Spacer(Modifier.width(16.dp))
                         RadioButton(selected = priceType == "PREDICTED", onClick = { priceType = "PREDICTED" })
-                        Text("Predicted")
+                        Text("AI Predicted", style = MaterialTheme.typography.bodyMedium)
                     }
 
-                    // --- Submit Button ---
+                    // Submit Button
                     Button(
                         onClick = {
                             val p = price.toDoubleOrNull()
@@ -218,26 +281,36 @@ fun AdminDashboardScreen(
                                 }
                             }
                         },
-                        modifier = Modifier.fillMaxWidth(),
-                        enabled = !isLoading && selectedCropId.isNotBlank() && price.isNotBlank()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp),
+                        enabled = !isLoading && selectedCropId.isNotBlank() && price.isNotBlank(),
+                        shape = MaterialTheme.shapes.small
                     ) {
-                        if (isLoading) CircularProgressIndicator(modifier = Modifier.size(24.dp), color = MaterialTheme.colorScheme.onPrimary)
-                        else Text("Upload Price")
+                        if (isLoading) {
+                            CircularProgressIndicator(modifier = Modifier.size(20.dp), color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp)
+                        } else {
+                            Text("Upload Price Record", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
             }
 
-            // --- Message Display (Fixed Syntax) ---
+            // Message Display
             message?.let { msg ->
                 Text(
                     text = msg,
-                    color = if (msg.startsWith("Failed")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                    color = if (msg.startsWith("Failed")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold
                 )
                 LaunchedEffect(msg) {
                     delay(3000)
                     viewModel.clearMessage()
                 }
             }
+
+            Spacer(Modifier.height(24.dp))
         }
     }
 }
