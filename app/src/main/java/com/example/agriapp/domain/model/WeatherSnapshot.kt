@@ -1,4 +1,3 @@
-
 package com.example.agriapp.domain.model
 
 import kotlinx.serialization.Serializable
@@ -13,7 +12,9 @@ data class WeatherDay(
     val windSpeedKmh: Double,
     val uvIndex: Double,
     val humidity: Int,
-    val weatherCode: Int = 0
+    val weatherCode: Int = 0,
+    // FAO-56 reference evapotranspiration in mm/day; nullable for older cached forecasts.
+    val et0Mm: Double? = null
 )
 
 @Serializable

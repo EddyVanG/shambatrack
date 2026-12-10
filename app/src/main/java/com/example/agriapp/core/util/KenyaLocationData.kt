@@ -1,13 +1,12 @@
 package com.example.agriapp.core.util
 
+/** Local, offline location choices currently supported by ShambaTrack. */
 data class WardData(val name: String)
 data class ConstituencyData(val name: String, val wards: List<WardData>)
 data class CountyData(val name: String, val constituencies: List<ConstituencyData>)
 
 object KenyaLocationData {
-
-    // Accurate county centers for major regions
-    val counties = listOf(
+    val counties: List<CountyData> = listOf(
         CountyData("Nairobi", listOf(
             ConstituencyData("Westlands", listOf(WardData("Kitisuru"), WardData("Parklands"), WardData("Karura"))),
             ConstituencyData("Dagoretti North", listOf(WardData("Kilimani"), WardData("Kawangware"), WardData("Gatina")))
@@ -44,19 +43,21 @@ object KenyaLocationData {
         ))
     )
 
-    // REAL COORDINATES for the math to snap correctly
-    fun getDefaultCoords(countyName: String): Pair<Double, Double> {
-        return when {
-            countyName.contains("Nairobi", ignoreCase = true) -> -1.286389 to 36.817223
-            countyName.contains("Kiambu", ignoreCase = true) -> -1.171389 to 36.835556
-            countyName.contains("Murang", ignoreCase = true) -> -0.716667 to 37.150000
-            countyName.contains("Nyeri", ignoreCase = true) -> -0.416667 to 36.950000 // Accurate Nyeri
-            countyName.contains("Kirinyaga", ignoreCase = true) -> -0.500000 to 37.283333
-            countyName.contains("Nyandarua", ignoreCase = true) -> -0.366667 to 36.366667
-            countyName.contains("Nakuru", ignoreCase = true) -> -0.303099 to 36.080025
-            countyName.contains("Kisumu", ignoreCase = true) -> -0.091702 to 34.767956
-            countyName.contains("Mombasa", ignoreCase = true) -> -4.043477 to 39.668205
-            else -> -1.286389 to 36.817223 // Default to Nairobi
-        }
+    /** Approximate county reference coordinates. These are NOT the farmer's exact farm coordinates. */
+    fun getDefaultCoords(countyName: String): Pair<Double, Double>? = when {
+        countyName.equals("Nairobi", true) -> -1.286389 to 36.817223
+        countyName.equals("Kiambu", true) -> -1.171389 to 36.835556
+        countyName.equals("Murang'a", true) || countyName.equals("Muranga", true) -> -0.716667 to 37.150000
+        countyName.equals("Nyeri", true) -> -0.416667 to 36.950000
+        countyName.equals("Kirinyaga", true) -> -0.500000 to 37.283333
+        countyName.equals("Nyandarua", true) -> -0.366667 to 36.366667
+        countyName.equals("Nakuru", true) -> -0.303099 to 36.080025
+        countyName.equals("Kisumu", true) -> -0.091702 to 34.767956
+        countyName.equals("Mombasa", true) -> -4.043477 to 39.668205
+        else -> null
+    }
+
+    fun findCounty(name: String?): CountyData? = counties.firstOrNull {
+        it.name.equals(name?.trim(), ignoreCase = true)
     }
 }

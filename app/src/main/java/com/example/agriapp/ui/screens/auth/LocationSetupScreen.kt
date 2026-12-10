@@ -21,6 +21,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.example.agriapp.core.util.KenyaLocationData
+import com.example.agriapp.core.util.CountyData
+import com.example.agriapp.core.util.ConstituencyData
+import com.example.agriapp.core.util.WardData
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import io.ktor.client.HttpClient
@@ -74,6 +78,12 @@ fun LocationSetupScreen(
     var exactLat by remember { mutableDoubleStateOf(0.0) }
     var exactLon by remember { mutableDoubleStateOf(0.0) }
     var apiError by remember { mutableStateOf<String?>(null) }
+    var selectedCounty by remember { mutableStateOf<CountyData?>(null) }
+    var selectedConstituency by remember { mutableStateOf<ConstituencyData?>(null) }
+    var selectedWard by remember { mutableStateOf<WardData?>(null) }
+    var countyExpanded by remember { mutableStateOf(false) }
+    var constituencyExpanded by remember { mutableStateOf(false) }
+    var wardExpanded by remember { mutableStateOf(false) }
 
     @SuppressLint("MissingPermission")
     fun fetchLocation() {
@@ -123,8 +133,12 @@ fun LocationSetupScreen(
                         }
 
                         val city = response.city ?: response.locality ?: ""
-                        val county = response.principalSubdivision ?: ""
-                        resolvedAddress = listOf(city, county)
+                        val county = response.principalSubdivision
+                            ?.replace(" County", "", ignoreCase = true)?.trim().orEmpty()
+                        selectedCounty = KenyaLocationData.findCounty(county)
+                        selectedConstituency = null
+                        selectedWard = null
+                        resolvedAddress = listOf(city, selectedCounty?.name ?: county)
                             .filter { it.isNotBlank() }
                             .distinct()
                             .joinToString(", ")
@@ -250,6 +264,89 @@ fun LocationSetupScreen(
                             color = MaterialTheme.colorScheme.error,
                             style = MaterialTheme.typography.bodySmall
                         )
+                    }
+
+                    Spacer(Modifier.height(20.dp))
+                    Text(
+                        text = "Or select your farm area manually",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        "Manual selection works offline. County reference coordinates are approximate; use GPS when you need coordinates for the actual farm.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    ExposedDropdownMenuBox(
+                        expanded = countyExpanded,
+                        onExpandedChange = { countyExpanded = !countyExpanded }
+                    ) {
+                        OutlinedTextField(
+                            value = selectedCounty?.name.orEmpty(), onValueChange = {}, readOnly = true,
+                            label = { Text("County") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(countyExpanded) },
+                            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                        )
+                        ExposedDropdownMenu(expanded = countyExpanded, onDismissRequest = { countyExpanded = false }) {
+                            KenyaLocationData.counties.forEach { county ->
+                                DropdownMenuItem(text = { Text(county.name) }, onClick = {
+                                    selectedCounty = county
+                                    selectedConstituency = null
+                                    selectedWard = null
+                                    val coords = KenyaLocationData.getDefaultCoords(county.name)
+                                    if (coords != null) {
+                                        exactLat = coords.first
+                                        exactLon = coords.second
+                                        isLocationReady = true
+                                    }
+                                    resolvedAddress = county.name
+                                    countyExpanded = false
+                                })
+                            }
+                        }
+                    }
+
+                    ExposedDropdownMenuBox(
+                        expanded = constituencyExpanded,
+                        onExpandedChange = { if (selectedCounty != null) constituencyExpanded = !constituencyExpanded }
+                    ) {
+                        OutlinedTextField(
+                            value = selectedConstituency?.name.orEmpty(), onValueChange = {}, readOnly = true,
+                            enabled = selectedCounty != null, label = { Text("Constituency") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(constituencyExpanded) },
+                            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                        )
+                        ExposedDropdownMenu(expanded = constituencyExpanded, onDismissRequest = { constituencyExpanded = false }) {
+                            selectedCounty?.constituencies.orEmpty().forEach { constituency ->
+                                DropdownMenuItem(text = { Text(constituency.name) }, onClick = {
+                                    selectedConstituency = constituency
+                                    selectedWard = null
+                                    resolvedAddress = listOfNotNull(constituency.name, selectedCounty?.name).joinToString(", ")
+                                    constituencyExpanded = false
+                                })
+                            }
+                        }
+                    }
+
+                    ExposedDropdownMenuBox(
+                        expanded = wardExpanded,
+                        onExpandedChange = { if (selectedConstituency != null) wardExpanded = !wardExpanded }
+                    ) {
+                        OutlinedTextField(
+                            value = selectedWard?.name.orEmpty(), onValueChange = {}, readOnly = true,
+                            enabled = selectedConstituency != null, label = { Text("Ward") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(wardExpanded) },
+                            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                        )
+                        ExposedDropdownMenu(expanded = wardExpanded, onDismissRequest = { wardExpanded = false }) {
+                            selectedConstituency?.wards.orEmpty().forEach { ward ->
+                                DropdownMenuItem(text = { Text(ward.name) }, onClick = {
+                                    selectedWard = ward
+                                    resolvedAddress = listOfNotNull(ward.name, selectedConstituency?.name, selectedCounty?.name).joinToString(", ")
+                                    wardExpanded = false
+                                })
+                            }
+                        }
                     }
 
                     Spacer(Modifier.height(20.dp))

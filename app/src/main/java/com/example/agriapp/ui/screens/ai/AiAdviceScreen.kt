@@ -1,19 +1,46 @@
+
 package com.example.agriapp.ui.screens.ai
 
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -39,20 +66,38 @@ fun AiAdviceScreen(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text("AI & Agronomy Insights", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) },
+                title = {
+                    Text(
+                        text = "Farm Insights",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back"
+                        )
                     }
                 },
                 actions = {
-                    IconButton(onClick = { viewModel.fetchAdvice(userCropId) }) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh Advice")
+                    IconButton(
+                        onClick = {
+                            viewModel.fetchAdvice(userCropId)
+                        },
+                        enabled = !state.isLoading
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Refresh,
+                            contentDescription = "Refresh advice"
+                        )
                     }
                 }
             )
         }
     ) { padding ->
+
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -60,10 +105,22 @@ fun AiAdviceScreen(
         ) {
             when {
                 state.isLoading -> {
-                    CircularProgressIndicator(
+                    Column(
                         modifier = Modifier.align(Alignment.Center),
-                        color = MaterialTheme.colorScheme.primary
-                    )
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        CircularProgressIndicator(
+                            color = MaterialTheme.colorScheme.primary
+                        )
+
+                        Spacer(modifier = Modifier.height(16.dp))
+
+                        Text(
+                            text = "Preparing your farm recommendations...",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
 
                 state.error != null -> {
@@ -79,13 +136,34 @@ fun AiAdviceScreen(
                             tint = MaterialTheme.colorScheme.error,
                             modifier = Modifier.size(48.dp)
                         )
-                        Spacer(Modifier.height(12.dp))
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
                         Text(
-                            text = "Error: ${state.error}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.error,
+                            text = "Unable to load recommendations",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
                             textAlign = TextAlign.Center
                         )
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        Text(
+                            text = state.error ?: "Please try again.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
+
+                        Spacer(modifier = Modifier.height(16.dp))
+
+                        Button(
+                            onClick = {
+                                viewModel.fetchAdvice(userCropId)
+                            }
+                        ) {
+                            Text("Try again")
+                        }
                     }
                 }
 
@@ -102,9 +180,20 @@ fun AiAdviceScreen(
                             tint = MaterialTheme.colorScheme.tertiary,
                             modifier = Modifier.size(48.dp)
                         )
-                        Spacer(Modifier.height(12.dp))
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
                         Text(
-                            text = "No AI insights available right now.\nCheck back later after updating farm activity logs.",
+                            text = "No recommendations available",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center
+                        )
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        Text(
+                            text = "Check your farm information and activity records, then try again.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center
@@ -114,12 +203,41 @@ fun AiAdviceScreen(
 
                 else -> {
                     LazyColumn(
-                        contentPadding = PaddingValues(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(
+                            horizontal = 16.dp,
+                            vertical = 16.dp
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        items(state.adviceList) { advice ->
-                            AdviceCard(advice)
+                        item {
+                            Column(
+                                modifier = Modifier.padding(bottom = 4.dp)
+                            ) {
+                                Text(
+                                    text = "Recommendations for your farm",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onBackground
+                                )
+
+                                Spacer(modifier = Modifier.height(4.dp))
+
+                                Text(
+                                    text = "Practical guidance based on your crop, growing stage and available farm conditions.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+
+                        items(
+                            items = state.adviceList,
+                            key = { advice ->
+                                "${advice.title}_${advice.cropName.orEmpty()}"
+                            }
+                        ) { advice ->
+                            AdviceCard(advice = advice)
                         }
                     }
                 }
@@ -130,60 +248,182 @@ fun AiAdviceScreen(
 
 @Composable
 fun AdviceCard(advice: AdviceItem) {
-    val (icon, color, bg) = when (advice.severity) {
-        AdviceSeverity.INFO -> Triple(Icons.Default.Info, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer)
-        AdviceSeverity.WARNING -> Triple(Icons.Default.Warning, Color(0xFFF57C00), Color(0xFFFFF3E0))
-        AdviceSeverity.CRITICAL -> Triple(Icons.Default.Warning, MaterialTheme.colorScheme.error, MaterialTheme.colorScheme.errorContainer)
+
+    val colorScheme = MaterialTheme.colorScheme
+
+    // Determine the icon for the recommendation priority.
+    val icon: ImageVector = when (advice.severity) {
+        AdviceSeverity.INFO -> Icons.Default.Info
+        AdviceSeverity.WARNING -> Icons.Default.Warning
+        AdviceSeverity.CRITICAL -> Icons.Default.Warning
+    }
+
+    // Determine the priority label.
+    val priorityLabel = when (advice.severity) {
+        AdviceSeverity.INFO -> "RECOMMENDATION"
+        AdviceSeverity.WARNING -> "NEEDS ATTENTION"
+        AdviceSeverity.CRITICAL -> "URGENT ATTENTION"
+    }
+
+    // Determine the accent colour.
+    val accentColor = when (advice.severity) {
+        AdviceSeverity.INFO -> colorScheme.primary
+        AdviceSeverity.WARNING -> colorScheme.tertiary
+        AdviceSeverity.CRITICAL -> colorScheme.error
+    }
+
+    // Determine the background colour.
+    val containerColor = when (advice.severity) {
+        AdviceSeverity.INFO -> colorScheme.primaryContainer
+        AdviceSeverity.WARNING -> colorScheme.tertiaryContainer
+        AdviceSeverity.CRITICAL -> colorScheme.errorContainer
     }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        shape = MaterialTheme.shapes.medium,
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(
+            containerColor = colorScheme.surface
+        ),
+        elevation = CardDefaults.cardElevation(
+            defaultElevation = 2.dp
+        )
     ) {
-        Column(modifier = Modifier.padding(18.dp)) {
+        Column(
+            modifier = Modifier.padding(18.dp)
+        ) {
+
+            // Recommendation heading and priority.
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.Top
             ) {
                 Surface(
-                    shape = MaterialTheme.shapes.small,
-                    color = bg,
-                    modifier = Modifier.size(36.dp)
+                    modifier = Modifier.size(42.dp),
+                    shape = MaterialTheme.shapes.medium,
+                    color = containerColor
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(imageVector = icon, contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
+                    Box(
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = accentColor,
+                            modifier = Modifier.size(22.dp)
+                        )
                     }
                 }
-                Spacer(modifier = Modifier.width(12.dp))
-                Text(
-                    text = advice.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
+
+                Spacer(modifier = Modifier.size(12.dp))
+
+                Column(
                     modifier = Modifier.weight(1f)
-                )
+                ) {
+                    Text(
+                        text = advice.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = colorScheme.onSurface
+                    )
+
+                    Spacer(modifier = Modifier.height(5.dp))
+
+                    Surface(
+                        shape = CircleShape,
+                        color = containerColor
+                    ) {
+                        Text(
+                            text = priorityLabel,
+                            modifier = Modifier.padding(
+                                horizontal = 9.dp,
+                                vertical = 4.dp
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = accentColor
+                        )
+                    }
+                }
             }
-            Spacer(modifier = Modifier.height(12.dp))
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // Recommendation explanation.
             Text(
                 text = advice.message,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = colorScheme.onSurfaceVariant
             )
-            Spacer(modifier = Modifier.height(14.dp))
 
-            Surface(
-                shape = MaterialTheme.shapes.extraSmall,
-                color = if (advice.source == "Gemini AI") MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.secondaryContainer
-            ) {
-                Text(
-                    text = advice.source,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = if (advice.source == "Gemini AI") MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+            // Practical actions.
+            if (advice.actionSteps.isNotEmpty()) {
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                HorizontalDivider(
+                    color = colorScheme.outlineVariant
                 )
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.CheckCircle,
+                        contentDescription = null,
+                        tint = colorScheme.primary,
+                        modifier = Modifier.size(19.dp)
+                    )
+
+                    Spacer(modifier = Modifier.size(8.dp))
+
+                    Text(
+                        text = "What you should do",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = colorScheme.onSurface
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                advice.actionSteps.forEachIndexed { index, action ->
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 9.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = colorScheme.secondaryContainer,
+                            modifier = Modifier.size(23.dp)
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = (index + 1).toString(),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = colorScheme.onSecondaryContainer
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.size(9.dp))
+
+                        Text(
+                            text = action,
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
             }
         }
     }

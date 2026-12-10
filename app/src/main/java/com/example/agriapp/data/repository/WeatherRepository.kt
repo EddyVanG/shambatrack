@@ -1,4 +1,3 @@
-
 package com.example.agriapp.data.repository
 
 import com.example.agriapp.core.constants.AppConstants
@@ -24,25 +23,14 @@ class WeatherRepository @Inject constructor(
     private val weatherCacheDao: WeatherCacheDao,
     private val json: Json
 ) {
+    fun getCachedWeatherFlow(regionKey: String): Flow<WeatherSnapshot?> =
+        weatherCacheDao.getCacheFlow(regionKey).map { it?.toSnapshot() }
 
-    fun getCachedWeatherFlow(
-        regionKey: String
-    ): Flow<WeatherSnapshot?> =
-        weatherCacheDao.getCacheFlow(regionKey)
-            .map { it?.toSnapshot() }
+    suspend fun getCachedWeather(regionKey: String): WeatherSnapshot? =
+        weatherCacheDao.getCache(regionKey)?.toSnapshot()
 
-    suspend fun getCachedWeather(
-        regionKey: String
-    ): WeatherSnapshot? {
-        return weatherCacheDao.getCache(regionKey)
-            ?.toSnapshot()
-    }
-
-    suspend fun getLatestCachedWeather(
-        regionKey: String
-    ): WeatherSnapshot? {
-        return getCachedWeather(regionKey)
-    }
+    suspend fun getLatestCachedWeather(regionKey: String): WeatherSnapshot? =
+        getCachedWeather(regionKey)
 
     suspend fun fetchWeather(
         regionKey: String,
@@ -50,52 +38,34 @@ class WeatherRepository @Inject constructor(
         longitude: Double,
         forceRefresh: Boolean = false
     ): WeatherSnapshot? {
-
-        val cached = weatherCacheDao.getCache(regionKey)
-
+        val cachedEntity = weatherCacheDao.getCache(regionKey)
         val now = System.currentTimeMillis()
 
-        // Return valid cached weather unless forced to refresh.
-        if (
-            !forceRefresh &&
-            cached != null &&
-            cached.expiresAt > now
-        ) {
-            Timber.d("Weather cache hit for $regionKey")
-            return cached.toSnapshot()
+        if (!forceRefresh && cachedEntity != null && cachedEntity.expiresAt > now) {
+            val cachedSnapshot = cachedEntity.toSnapshot()
+            if (cachedSnapshot != null &&
+                kotlin.math.abs(cachedSnapshot.latitude - latitude) < 0.0001 &&
+                kotlin.math.abs(cachedSnapshot.longitude - longitude) < 0.0001
+            ) {
+                Timber.d("Weather cache hit for $regionKey")
+                return cachedSnapshot
+            }
         }
 
         return try {
-
-            val response = weatherApi.getForecast(
-                latitude = latitude,
-                longitude = longitude
-            )
-
+            val response = weatherApi.getForecast(latitude, longitude)
             val snapshot = response.toSnapshot(regionKey)
-
-            val entity = snapshot.toEntity()
-
-            weatherCacheDao.upsert(entity)
-
+            weatherCacheDao.upsert(snapshot.toEntity())
             Timber.d("Weather fetched and cached for $regionKey")
-
             snapshot
-
         } catch (e: CancellationException) {
-
-            // Never swallow coroutine cancellation.
             throw e
-
         } catch (e: Exception) {
-
-            Timber.e(
-                e,
-                "Weather fetch failed for $regionKey"
-            )
-
-            // Use cached weather when the network is unavailable.
-            cached?.toSnapshot()
+            Timber.e(e, "Weather fetch failed for $regionKey")
+            cachedEntity?.toSnapshot()?.takeIf {
+                kotlin.math.abs(it.latitude - latitude) < 0.0001 &&
+                        kotlin.math.abs(it.longitude - longitude) < 0.0001
+            }
         }
     }
 
@@ -103,45 +73,23 @@ class WeatherRepository @Inject constructor(
         weatherCacheDao.deleteExpired()
     }
 
-    private fun OpenMeteoResponse.toSnapshot(
-        regionKey: String
-    ): WeatherSnapshot {
-
+    private fun OpenMeteoResponse.toSnapshot(regionKey: String): WeatherSnapshot {
         val now = System.currentTimeMillis()
-
-        val days = buildList {
-
-            val dailyData = daily ?: return@buildList
-
+        val dailyData = daily
+        val days = if (dailyData == null) emptyList() else buildList {
             dailyData.time.forEachIndexed { index, iso ->
-
                 add(
                     WeatherDay(
                         dateIso = iso,
-
-                        tempMin = dailyData.temperatureMin
-                            .getOrElse(index) { 0.0 },
-
-                        tempMax = dailyData.temperatureMax
-                            .getOrElse(index) { 0.0 },
-
-                        rainfallMm = dailyData.precipitationSum
-                            .getOrElse(index) { 0.0 },
-
-                        rainProbability = dailyData.precipitationProbabilityMax
-                            .getOrElse(index) { 0 },
-
-                        windSpeedKmh = dailyData.windspeedMax
-                            .getOrElse(index) { 0.0 },
-
-                        uvIndex = dailyData.uvIndexMax
-                            .getOrElse(index) { 0.0 },
-
-                        humidity = dailyData.humidityMean
-                            .getOrElse(index) { 0 },
-
-                        weatherCode = dailyData.weatherCode
-                            .getOrElse(index) { 0 }
+                        tempMin = dailyData.temperatureMin.getOrElse(index) { 0.0 },
+                        tempMax = dailyData.temperatureMax.getOrElse(index) { 0.0 },
+                        rainfallMm = dailyData.precipitationSum.getOrElse(index) { 0.0 },
+                        rainProbability = dailyData.precipitationProbabilityMax.getOrElse(index) { 0 },
+                        windSpeedKmh = dailyData.windspeedMax.getOrElse(index) { 0.0 },
+                        uvIndex = dailyData.uvIndexMax.getOrElse(index) { 0.0 },
+                        humidity = dailyData.humidityMean.getOrElse(index) { 0 },
+                        weatherCode = dailyData.weatherCode.getOrElse(index) { 0 },
+                        et0Mm = dailyData.et0.getOrNull(index)
                     )
                 )
             }
@@ -149,63 +97,34 @@ class WeatherRepository @Inject constructor(
 
         return WeatherSnapshot(
             regionKey = regionKey,
-
             latitude = latitude,
-
             longitude = longitude,
-
             currentTemp = current?.temperature,
-
             currentHumidity = current?.humidity,
-
             currentWind = current?.windSpeed,
-
             currentCode = current?.weatherCode,
-
             days = days,
-
             fetchedAt = now,
-
-            expiresAt = now +
-                    AppConstants.WEATHER_CACHE_TTL_HOURS * 3_600_000L
+            expiresAt = now + AppConstants.WEATHER_CACHE_TTL_HOURS * 3_600_000L
         )
     }
 
-    private fun WeatherSnapshot.toEntity(): WeatherCacheEntity {
-
-        return WeatherCacheEntity(
+    private fun WeatherSnapshot.toEntity(): WeatherCacheEntity =
+        WeatherCacheEntity(
             id = UuidProvider.newId(),
-
             regionKey = regionKey,
-
             latitude = latitude,
-
             longitude = longitude,
-
             forecastJson = json.encodeToString(this),
-
             fetchedAt = fetchedAt,
-
             expiresAt = expiresAt
         )
-    }
 
-    private fun WeatherCacheEntity.toSnapshot(): WeatherSnapshot? {
-
-        return try {
-
-            json.decodeFromString<WeatherSnapshot>(
-                forecastJson
-            )
-
+    private fun WeatherCacheEntity.toSnapshot(): WeatherSnapshot? =
+        try {
+            json.decodeFromString<WeatherSnapshot>(forecastJson)
         } catch (e: Exception) {
-
-            Timber.e(
-                e,
-                "Corrupt weather cache for $regionKey"
-            )
-
+            Timber.e(e, "Corrupt weather cache for $regionKey")
             null
         }
-    }
 }

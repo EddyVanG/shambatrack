@@ -1,4 +1,3 @@
-
 package com.example.agriapp.data.remote.api
 
 import com.example.agriapp.data.remote.dto.OpenMeteoResponse
@@ -13,19 +12,13 @@ import javax.inject.Singleton
 class WeatherApi @Inject constructor(
     private val client: HttpClient
 ) {
-
     suspend fun getForecast(
         latitude: Double,
         longitude: Double
     ): OpenMeteoResponse {
-
-        return client.get(
-            "https://api.open-meteo.com/v1/forecast"
-        ) {
-
+        return client.get("https://api.open-meteo.com/v1/forecast") {
             parameter("latitude", latitude)
             parameter("longitude", longitude)
-
             parameter(
                 "daily",
                 listOf(
@@ -36,10 +29,10 @@ class WeatherApi @Inject constructor(
                     "windspeed_10m_max",
                     "uv_index_max",
                     "weather_code",
-                    "relative_humidity_2m_mean"
+                    "relative_humidity_2m_mean",
+                    "et0_fao_evapotranspiration"
                 ).joinToString(",")
             )
-
             parameter(
                 "current",
                 listOf(
@@ -49,10 +42,8 @@ class WeatherApi @Inject constructor(
                     "weather_code"
                 ).joinToString(",")
             )
-
             parameter("timezone", "Africa/Nairobi")
             parameter("forecast_days", 7)
-
         }.body()
     }
 }

@@ -143,9 +143,7 @@ fun RegisterScreen(
         }
     }
 
-    LaunchedEffect(Unit) {
-        permissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
-    }
+    // GPS is optional. Farmers can complete these dropdowns manually without granting location permission.
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -235,6 +233,28 @@ fun RegisterScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text("Your Farm Location", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    Text(
+                        "Choose your county, constituency and ward. GPS is optional. If you select manually, the saved coordinates are only an approximate county reference until you set your farm's exact GPS location.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    OutlinedButton(
+                        onClick = {
+                            permissionLauncher.launch(
+                                arrayOf(
+                                    Manifest.permission.ACCESS_FINE_LOCATION,
+                                    Manifest.permission.ACCESS_COARSE_LOCATION
+                                )
+                            )
+                        },
+                        enabled = !isLocating && !state.isSubmitting,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Default.LocationOn, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Use GPS to detect my location")
+                    }
 
                     if (isLocating) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -273,7 +293,7 @@ fun RegisterScreen(
                         ExposedDropdownMenu(expanded = countyExpanded, onDismissRequest = { countyExpanded = false }) {
                             KenyaLocationData.counties.forEach { c ->
                                 DropdownMenuItem(text = { Text(c.name) }, onClick = {
-                                    val coords = KenyaLocationData.getDefaultCoords(c.name)
+                                    val coords = KenyaLocationData.getDefaultCoords(c.name) ?: (0.0 to 0.0)
                                     viewModel.onRegisterLocationChanged(c.name, "", "", coords.first, coords.second)
                                     countyExpanded = false
                                 })
